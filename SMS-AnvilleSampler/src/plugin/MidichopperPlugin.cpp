@@ -264,6 +264,11 @@ protected:
             return String(sms::state::encodeVintageSettings(sampler_.globalVintage()).c_str());
         if (std::strcmp(key, kGlobalGspKey) == 0)
             return String(sampler_.globalGsp() ? "1" : "0");
+        if (std::strcmp(key, kGlobalEntropyKey) == 0) {
+            char text[32];
+            sms::dsp::formatEntropyAmount(text, sizeof(text), sampler_.globalEntropy());
+            return String(text);
+        }
         // The workflows take the mutation mutex themselves.
         if (std::strcmp(key, kMainSampleAudioKey) == 0)
             return String(mainSampleWorkflows_.saveAudio().c_str());
@@ -436,6 +441,15 @@ protected:
             const std::lock_guard lock(globalVintageMutex_);
             sampler_.setGlobalGsp(enabled);
             publishUiState(key, enabled ? "1" : "0");
+            return;
+        }
+        if (std::strcmp(key, kGlobalEntropyKey) == 0) {
+            // Durable, not undoable; older projects, empty or garbage text mean 0.
+            char text[32];
+            const std::lock_guard lock(globalVintageMutex_);
+            sampler_.setGlobalEntropy(sms::dsp::parseEntropyAmount(value));
+            sms::dsp::formatEntropyAmount(text, sizeof(text), sampler_.globalEntropy());
+            publishUiState(key, text);
             return;
         }
         if (controls_.queueStateCommand(key, value))

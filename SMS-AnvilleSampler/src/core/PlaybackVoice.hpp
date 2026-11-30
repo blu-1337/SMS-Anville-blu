@@ -3,6 +3,7 @@
 #include "SampleStoragePool.hpp"
 #include "DSP/AdsrEnvelope.hpp"
 #include "DSP/ColorEffects.hpp"
+#include "DSP/Entropy.hpp"
 #include "DSP/GspPitch.hpp"
 #include "DSP/SampleMixerSettings.hpp"
 #include "DSP/SamplePlaybackSettings.hpp"
@@ -26,6 +27,7 @@ public:
         float dirty = 0.0f;
         bool reverse = false;
         bool gsp = false; // global GSP: applies to every pad, not gated by GLOBAL MIXER
+        float entropy = 0.0f; // global ENTROPY 0..1, added to the pad's own; not gated by GLOBAL MIXER
     };
     struct Parameters {
         std::uint32_t frames = 0;
@@ -74,6 +76,10 @@ public:
     [[nodiscard]] bool reverse() const noexcept { return reverse_; }
     [[nodiscard]] std::uint64_t order() const noexcept { return order_; }
     [[nodiscard]] double position() const noexcept { return position_; }
+    /** ENTROPY (tests): the effective amount and the values drawn at the last note-on. */
+    [[nodiscard]] float entropyAmount() const noexcept { return entropy_; }
+    [[nodiscard]] const sms::dsp::EntropyHit& entropyHit() const noexcept { return entropyHit_; }
+    [[nodiscard]] std::uint32_t entropyDelayFrames() const noexcept { return delayLeft_; }
 
 private:
     bool playing_ = false;
@@ -115,6 +121,25 @@ private:
     float gspTarget_ = 0.0f;
     double gspRatio_ = 1.0;
     double gspSourceRate_ = 48000.0;
+    // ENTROPY (Common-Src/DSP/Entropy.hpp): drawn once per note-on from a SplitMix64 seeded by
+    // the voice order; nothing is drawn or applied at amount 0 (bit-identical output).
+    void applyEntropyGains(float gain, float pan) noexcept;
+    [[nodiscard]] sms::dsp::SampleMixerSettings entropyFilters(
+        const sms::dsp::SampleMixerSettings& mixer) const noexcept;
+    float entropy_ = 0.0f;
+    sms::dsp::EntropyHit entropyHit_{};
+    float entropyGain_ = 1.0f;
+    double entropyPitch_ = 1.0;   // applied only when the read is already resampled
+    std::uint32_t delayLeft_ = 0; // trigger delay: output frames still silent
+    std::uint32_t fadeLeft_ = 0;  // start-offset fade-in
+    std::uint32_t noiseState_ = 1U;
+    float noiseAmp_ = 0.0f;
+    bool wowActive_ = false;
+    float wowPhase_ = 0.0f;
+    float wowIncrement_ = 0.0f;   // per control block
+    float wowDepth_ = 0.0f;       // ratio deviation
+    double wowFactor_ = 1.0;
+    std::uint32_t wowCounter_ = 0;
 };
 
 } // namespace midichopper

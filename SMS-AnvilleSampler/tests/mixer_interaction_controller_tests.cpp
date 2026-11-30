@@ -72,6 +72,11 @@ struct Host final : MixerInteractionHost {
     void repaintMixer() override { ++repaints; }
     void focusMixer() override { ++focuses; }
     void clearMixerHover() noexcept override { ++hoverClears; }
+    void setGlobalEntropy(const float amount) override
+    {
+        effects.push_back({"entropy", kParameterCount, amount});
+        context->globalEntropy = amount;
+    }
 };
 
 struct Fixture {
@@ -394,6 +399,73 @@ void knobDoubleClickResets()
     }
 }
 
+// ENTROPY knobs (index 7): pad edits use the pad mixer effects (reset = its own undo step);
+// the global one writes durable state only, never a host parameter gesture.
+void entropyKnobs()
+{
+    const sms::ui::Point point{100.0f, 100.0f};
+    Fixture f;
+    f.context.view = MixerValueEntryView::sampleEditor;
+    f.context.mixer.entropy = 0.6f;
+    f.context.mixer.dirty = 0.0f;
+    const auto pad = target(InteractiveType::mixerKnob, 7);
+    f.mixer.sampleMixerPress(f.context, pad, point, KnobAdjustment::normal, Clock::time_point{} + 1s);
+    check(f.host.effects.empty() && f.context.mixer.dirty == 0.0f, "an ENTROPY press is not a button");
+    f.mixer.motion(f.context, {100.0f, 60.0f});
+    check(!f.host.effects.empty() && f.host.effects.back().kind == "pad" &&
+              f.context.mixer.entropy > 0.6f && f.context.mixer.entropy <= 1.0f,
+          "dragging pad ENTROPY up raises it through the coalescing pad edit");
+    f.mixer.releaseKnob(f.context);
+    f.host.effects.clear();
+    f.mixer.sampleMixerPress(f.context, pad, point, KnobAdjustment::normal, Clock::time_point{} + 3s);
+    f.mixer.releaseKnob(f.context);
+    f.mixer.sampleMixerPress(f.context, pad, point, KnobAdjustment::normal, Clock::time_point{} + 3100ms);
+    f.mixer.releaseKnob(f.context);
+    check(f.host.effects.size() == 1U && f.host.effects[0].kind == "reset" &&
+              f.context.mixer.entropy == 0.0f, "double click resets pad ENTROPY as one step");
+    f.context.mixer.entropy = 0.3f;
+    f.host.effects.clear();
+    check(f.mixer.resetControl(f.context, target(InteractiveType::mixerValueLabel, 7)) &&
+              f.host.effects.size() == 1U && f.host.effects[0].kind == "reset" &&
+              f.context.mixer.entropy == 0.0f, "middle click resets pad ENTROPY");
+    f.mixer.beginEntry(f.context, target(InteractiveType::mixerKnob, 7));
+    f.text("25");
+    check(f.mixer.commitEntry(f.context) && near(f.context.mixer.entropy, 0.25f),
+          "typed pad ENTROPY is a percentage");
+    f.host.effects.clear();
+    check(f.mixer.wheel(f.context, pad, 1.0f, KnobAdjustment::normal) &&
+              f.context.mixer.entropy > 0.25f, "the wheel raises pad ENTROPY");
+
+    f.context.view = MixerValueEntryView::main;
+    f.context.globalEntropy = 0.5f;
+    f.host.effects.clear();
+    const auto global = target(InteractiveType::globalMixerKnob, 7);
+    f.mixer.globalMixerPress(f.context, global, point, KnobAdjustment::normal, Clock::time_point{} + 5s);
+    f.mixer.motion(f.context, {100.0f, 60.0f});
+    f.mixer.releaseKnob(f.context);
+    check(!f.host.effects.empty() && f.host.effects.back().kind == "entropy" &&
+              f.context.globalEntropy > 0.5f, "dragging global ENTROPY writes its state");
+    for (const auto& written : f.host.effects)
+        check(written.kind == "entropy", "global ENTROPY never touches a host parameter");
+    f.host.effects.clear();
+    f.mixer.globalMixerPress(f.context, global, point, KnobAdjustment::normal, Clock::time_point{} + 7s);
+    f.mixer.releaseKnob(f.context);
+    f.mixer.globalMixerPress(f.context, global, point, KnobAdjustment::normal, Clock::time_point{} + 7100ms);
+    f.mixer.releaseKnob(f.context);
+    check(f.host.effects.size() == 1U && f.host.effects[0].kind == "entropy" &&
+              f.context.globalEntropy == 0.0f, "double click resets global ENTROPY with one write");
+    f.context.globalEntropy = 0.7f;
+    f.host.effects.clear();
+    check(f.mixer.resetControl(f.context, global) && f.host.effects.size() == 1U &&
+              f.context.globalEntropy == 0.0f, "middle click resets global ENTROPY");
+    f.mixer.beginEntry(f.context, target(InteractiveType::globalMixerValueLabel, 7));
+    f.text("40");
+    check(f.mixer.commitEntry(f.context) && near(f.context.globalEntropy, 0.4f),
+          "typed global ENTROPY is a percentage");
+    check(f.mixer.wheel(f.context, global, -1.0f, KnobAdjustment::normal) &&
+              f.context.globalEntropy < 0.4f, "the wheel lowers global ENTROPY");
+}
+
 void doubleClickHistory()
 {
     Fixture f;
@@ -531,6 +603,7 @@ int main()
     staleSampleDragRoutesToGlobal();
     faderAndCapture();
     knobDoubleClickResets();
+    entropyKnobs();
     doubleClickHistory();
     rangeMenu();
     focusAndModeCancellation();

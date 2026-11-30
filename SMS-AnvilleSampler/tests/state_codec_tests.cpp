@@ -548,7 +548,7 @@ void mixerStateRoundTrip()
     original.chokeGroup = 5.0f;
     original.outputBus = 3.0f;
     const std::string encoded = midichopper::plugin::encodeMixerSettings(original);
-    check(encoded.rfind("MX9;", 0U) == 0U, "mixer settings use the MX9 state version");
+    check(encoded.rfind("MX10;", 0U) == 0U, "mixer settings use the MX10 state version");
     sms::dsp::SampleMixerSettings decoded;
     check(midichopper::plugin::decodeMixerSettings(encoded.c_str(), decoded),
           "sample mixer settings decode");
@@ -651,9 +651,9 @@ void vintageMixerCodec()
     original.holdLoop = 1.0f;
     original.vintage = {2.0f, 1.0f, 9.5f, 31234.5f, 7.25f, -1.125f, 0.625f, 0.875f};
     const auto encoded = midichopper::plugin::encodeMixerSettings(original);
-    check(encoded.rfind("MX9;", 0U) == 0U &&
-              std::count(encoded.begin(), encoded.end(), ';') == 21,
-          "MX9 carries twelve mixer fields, eight vintage fields and the GSP flag");
+    check(encoded.rfind("MX10;", 0U) == 0U &&
+              std::count(encoded.begin(), encoded.end(), ';') == 22,
+          "MX10 carries twelve mixer fields, eight vintage fields, the GSP flag and ENTROPY");
     sms::dsp::SampleMixerSettings decoded;
     check(midichopper::plugin::decodeMixerSettings(encoded.c_str(), decoded) &&
               sameVintage(decoded.vintage, original.vintage) &&
@@ -704,7 +704,7 @@ void vintageMixerCodec()
     gspOn.gsp = 1.0f;
     const auto gspEncoded = midichopper::plugin::encodeMixerSettings(gspOn);
     sms::dsp::SampleMixerSettings gspDecoded;
-    check(gspEncoded.size() > 2U && gspEncoded.compare(gspEncoded.size() - 2U, 2U, ";1") == 0 &&
+    check(gspEncoded.size() > 4U && gspEncoded.compare(gspEncoded.size() - 4U, 4U, ";1;0") == 0 &&
               midichopper::plugin::decodeMixerSettings(gspEncoded.c_str(), gspDecoded) &&
               gspDecoded.gsp == 1.0f && sameVintage(gspDecoded.vintage, original.vintage),
           "MX9 round-trips the GSP flag and keeps the vintage fields");
@@ -723,6 +723,46 @@ void vintageMixerCodec()
     sms::dsp::SampleMixerSettings quickGsp = gspOn;
     check(midichopper::plugin::applyPadQuickEdit(gspOn, quick).gsp == 1.0f && quickGsp.gsp == 1.0f,
           "a Main-view quick edit (QE1) keeps the pad's GSP flag");
+    // MX10 appends ENTROPY after the GSP flag; MX1-MX9 decode it 0, every other field kept.
+    auto entropyOn = gspOn;
+    entropyOn.entropy = 0.375f;
+    const auto entropyEncoded = midichopper::plugin::encodeMixerSettings(entropyOn);
+    sms::dsp::SampleMixerSettings entropyDecoded;
+    check(entropyEncoded.compare(entropyEncoded.size() - 8U, 8U, ";1;0.375") == 0 &&
+              midichopper::plugin::decodeMixerSettings(entropyEncoded.c_str(), entropyDecoded) &&
+              entropyDecoded.entropy == 0.375f && entropyDecoded.gsp == 1.0f &&
+              sameVintage(entropyDecoded.vintage, original.vintage) &&
+              entropyDecoded.gainDecibels == original.gainDecibels,
+          "MX10 round-trips ENTROPY and keeps every older field");
+    sms::dsp::SampleMixerSettings fromMx9;
+    fromMx9.entropy = 1.0f; // a stale destination must not leak through
+    check(midichopper::plugin::decodeMixerSettings(
+              "MX9;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;1", fromMx9) &&
+              fromMx9.entropy == 0.0f && fromMx9.gsp == 1.0f && fromMx9.vintage.model == 1.0f,
+          "MX9 decodes with ENTROPY 0 and its GSP and vintage fields intact");
+    for (const auto& entry : legacy) {
+        sms::dsp::SampleMixerSettings restored;
+        restored.entropy = 1.0f;
+        check(midichopper::plugin::decodeMixerSettings(entry.text, restored) && restored.entropy == 0.0f,
+              "MX1-MX7 decode with ENTROPY 0");
+    }
+    check(midichopper::plugin::applyPadQuickEdit(entropyOn, quick).entropy == 0.375f,
+          "a Main-view quick edit (QE1) keeps the pad's ENTROPY");
+    sms::dsp::SampleMixerSettings over;
+    check(midichopper::plugin::decodeMixerSettings(
+              "MX10;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;0;5", over) && over.entropy == 1.0f &&
+              midichopper::plugin::decodeMixerSettings(
+                  "MX10;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;0;-2", over) && over.entropy == 0.0f,
+          "MX10 ENTROPY clamps to 0..1");
+    for (const char* const invalid : {"MX10;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;0",
+                                      "MX10;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;0;0;0",
+                                      "MX11;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;0;0",
+                                      "MX1;0", "MX10", "MX10;"}) {
+        sms::dsp::SampleMixerSettings untouched;
+        untouched.entropy = 0.5f;
+        check(!midichopper::plugin::decodeMixerSettings(invalid, untouched) && untouched.entropy == 0.5f,
+              "MX10 with a wrong field count or an unknown version is rejected");
+    }
     for (const char* const invalid : {"MX9;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0",
                                       "MX9;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;1;0"}) {
         sms::dsp::SampleMixerSettings untouched;

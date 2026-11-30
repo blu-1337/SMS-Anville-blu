@@ -172,6 +172,11 @@ void drawSampleEditor(const ViewRenderContext& ctx)
                   ctx.state.mixerSettings.highpass, 0.0f, 1.0f, high);
     drawSlopeButton(ctx, uiLayout::mixerKnob(5), InteractiveType::mixerKnob,
                     ctx.state.mixerSettings.filterSlope);
+    char entropy[16];
+    std::snprintf(entropy, sizeof(entropy), sms::ui::dpf::themeFormat("%.0f%%"),
+                  ctx.state.mixerSettings.entropy * 100.0f);
+    drawMixerKnob(ctx, uiLayout::mixerKnob(7), InteractiveType::mixerKnob, 7, "ENTROPY",
+                  ctx.state.mixerSettings.entropy, 0.0f, 1.0f, entropy);
     ctx.canvas.beginPath();
     ctx.canvas.moveTo(uiLayout::padGlobalMixerSeparator.x, uiLayout::padGlobalMixerSeparator.y);
     ctx.canvas.lineTo(uiLayout::padGlobalMixerSeparator.x,

@@ -287,6 +287,7 @@ protected:
             fSession.analysisView(), fSession.state().globalGsp,
             fSession.targetGspEnabled(), fSession.targetGspOn(),
             fSession.state().globalVintage, fSession.vintagePopup(),
+            fSession.state().globalEntropy,
         };
         midichopper::ui::draw(*this, view);
         endLogicalDisplay();
@@ -417,6 +418,7 @@ private:
     { if (pad == fSession.state().selectedPad) fSession.commitMixerSettings(settings); }
     void resetPadMixer(const int pad, const sms::dsp::SampleMixerSettings& settings) override
     { if (pad == fSession.state().selectedPad) fSession.commitMixerSettings(settings, true); }
+    void setGlobalEntropy(const float amount) override { fSession.setGlobalEntropy(amount); }
     void saveGlobalMixerSettings(const std::uint32_t parameter, const GlobalValueSettings& settings) override
     {
         fSession.setLocalStatus("");

@@ -20,6 +20,7 @@ struct MixerInteractionContext {
     float monitorGain = 0.0f;
     // Output gain, pan, tune, lowpass, highpass, filter slope, Dirty (raw host values).
     std::array<float, 7> globalRaw{};
+    float globalEntropy = 0.0f; // durable UI state (global_entropy), not a host parameter
 };
 
 enum class MixerPointerButton { left, middle, other };
@@ -41,6 +42,8 @@ public:
     virtual void repaintMixer() = 0;
     virtual void focusMixer() = 0;
     virtual void clearMixerHover() noexcept = 0;
+    /** Global ENTROPY knob: durable state only (no host parameter, no undo). */
+    virtual void setGlobalEntropy(float amount) { static_cast<void>(amount); }
 };
 
 /** Numeric editing, mixer gestures and private global-control settings workflow.
@@ -124,6 +127,7 @@ private:
     int fGlobalDrag = -1;
     float fGlobalStartY = 0.0f;
     std::array<float, 7> fGlobalStart{};
+    float fGlobalEntropyStart = 0.0f;
     KnobAdjustment fGlobalAdjustment = KnobAdjustment::normal;
 };
 

@@ -175,6 +175,14 @@ public:
      * voices adopt it at the next block. Not undoable, not a host parameter. */
     void setGlobalGsp(bool enabled) noexcept { globalGsp_.store(enabled, std::memory_order_release); }
     [[nodiscard]] bool globalGsp() const noexcept { return globalGsp_.load(std::memory_order_acquire); }
+    /** Global ENTROPY amount 0..1, added to each pad's own (clamped to 1); applies to every pad.
+     * Any thread; read at each note-on. Not undoable, not a host parameter. */
+    void setGlobalEntropy(const float amount) noexcept
+    {
+        globalEntropy_.store(std::isfinite(amount) ? std::clamp(amount, 0.0f, 1.0f) : 0.0f,
+                             std::memory_order_release);
+    }
+    [[nodiscard]] float globalEntropy() const noexcept { return globalEntropy_.load(std::memory_order_acquire); }
     [[nodiscard]] EngineSettings settings() const noexcept { return settings_; }
 
     void process(const float* inputLeft, const float* inputRight,
@@ -499,6 +507,7 @@ private:
         std::atomic<float> mixerVintageMix{1.0f};
         std::atomic<float> mixerVintageResonance{0.0f};
         std::atomic<float> mixerGsp{0.0f};
+        std::atomic<float> mixerEntropy{0.0f};
         Pad() = default;
         Pad(const Pad&) = delete;
         Pad& operator=(const Pad&) = delete;
@@ -652,6 +661,7 @@ private:
     std::uint32_t appliedGlobalVintageSequence_ = 0U; // audio owner
     bool busVintageActive_ = false;                    // audio owner, per block
     std::atomic<bool> globalGsp_{false};
+    std::atomic<float> globalEntropy_{0.0f};
 };
 
 } // namespace midichopper

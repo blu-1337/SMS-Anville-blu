@@ -183,6 +183,8 @@ class SamplerUiSession final : private ChopEditorHost, private PadActionHost,
     /** GSP: the global flag (GLOBAL MIXER), the selected pad's own flag (Sample Editor) and the
      * detection/TUNE target's own flag (header). */
     void toggleGlobalGsp();
+    /** Global ENTROPY knob (GLOBAL MIXER): durable state only, not undoable. */
+    void setGlobalEntropy(float amount);
     void toggleSampleGsp();
     void toggleTargetGsp();
     [[nodiscard]] bool targetGspEnabled() const noexcept;

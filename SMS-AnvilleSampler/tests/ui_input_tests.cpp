@@ -822,7 +822,7 @@ void vintagePopup()
           "double click resets a vintage knob with one write");
     e.states.resize(5U);
     e.input.scroll(drive, 1.0f, false, false, KnobAdjustment::normal);
-    check(e.states.size() == 6U && e.states.back().second.rfind("MX9;", 0U) == 0U &&
+    check(e.states.size() == 6U && e.states.back().second.rfind("MX10;", 0U) == 0U &&
           e.session.state().mixerSettings.vintage.driveDb > 0.0f, "wheel writes a coalescing mixer edit");
 
     // Outside click and Escape close without click-through.

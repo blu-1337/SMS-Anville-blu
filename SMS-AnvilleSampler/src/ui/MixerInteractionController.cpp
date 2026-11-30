@@ -17,7 +17,7 @@ void MixerInteractionController::beginEntry(const MixerInteractionContext& conte
     auto mixer = context.mixer;
     target = midichopper::ui::mixerValueEntryTargetForControl(target);
     if (!midichopper::ui::isMixerValueLabel(target) ||
-        target.index < 0 || target.index >= 5)
+        target.index < 0 || (target.index >= 5 && target.index != 7))
         return;
 
     float displayedValue = 0.0f;
@@ -33,6 +33,7 @@ void MixerInteractionController::beginEntry(const MixerInteractionContext& conte
         case 2: displayedValue = effective(kParameterGlobalTuneSemitones, context.globalRaw[2]); break;
         case 3: displayedValue = effective(kParameterGlobalLowpass, context.globalRaw[3]) * 100.0f; break;
         case 4: displayedValue = effective(kParameterGlobalHighpass, context.globalRaw[4]) * 100.0f; break;
+        case 7: displayedValue = context.globalEntropy * 100.0f; break;
         default: return;
         }
     } else {
@@ -42,6 +43,7 @@ void MixerInteractionController::beginEntry(const MixerInteractionContext& conte
         case 2: displayedValue = mixer.tuneSemitones; break;
         case 3: displayedValue = mixer.lowpass * 100.0f; break;
         case 4: displayedValue = mixer.highpass * 100.0f; break;
+        case 7: displayedValue = mixer.entropy * 100.0f; break;
         default: return;
         }
         entryPad = context.selectedPad;
@@ -91,13 +93,13 @@ bool MixerInteractionController::commitEntry(const MixerInteractionContext& cont
         return true;
     }
     if (!midichopper::ui::isMixerValueLabel(target) ||
-        target.index < 0 || target.index >= 5)
+        target.index < 0 || (target.index >= 5 && target.index != 7))
         return false;
 
     float minimum = 0.0f;
     float maximum = 1.0f;
     float displayScale = (target.index == 1 || target.index == 3 ||
-                          target.index == 4) ? 0.01f : 1.0f;
+                          target.index == 4 || target.index == 7) ? 0.01f : 1.0f;
     std::uint32_t parameter = kParameterOutputGainDb;
     const bool level = midichopper::ui::isTarget(
         target, midichopper::ui::InteractiveType::levelValueLabel);
@@ -131,6 +133,9 @@ bool MixerInteractionController::commitEntry(const MixerInteractionContext& cont
         case 4:
             parameter = kParameterGlobalHighpass;
             break;
+        case 7:
+            parameter = kParameterCount; // state only
+            break;
         default: return false;
         }
     } else {
@@ -154,6 +159,7 @@ bool MixerInteractionController::commitEntry(const MixerInteractionContext& cont
             break;
         case 3:
         case 4:
+        case 7:
             break;
         default: return false;
         }
@@ -171,7 +177,9 @@ bool MixerInteractionController::commitEntry(const MixerInteractionContext& cont
     }
 
     fEntry.cancel();
-    if (global) {
+    if (global && parameter == kParameterCount) {
+        fHost.setGlobalEntropy(*value);
+    } else if (global) {
         fHost.editMixerParameter(parameter, true);
         fHost.setMixerParameter(parameter, globalControlIndex(parameter) < fSettings.size()
             ? rawGlobalValue(parameter, *value, settings(parameter)) : *value);
@@ -183,6 +191,7 @@ bool MixerInteractionController::commitEntry(const MixerInteractionContext& cont
         case 2: mixer.tuneSemitones = *value; break;
         case 3: mixer.lowpass = *value; break;
         case 4: mixer.highpass = *value; break;
+        case 7: mixer.entropy = *value; break;
         default: return false;
         }
         fHost.commitPadMixer(context.selectedPad, mixer);
@@ -215,6 +224,7 @@ bool MixerInteractionController::resetControl(const MixerInteractionContext& con
         case 4: fHost.setMixerParameter(kParameterGlobalHighpass, rawGlobalValue(kParameterGlobalHighpass, 0.0f, settings(kParameterGlobalHighpass))); break;
         case 5: fHost.setMixerParameter(kParameterGlobalFilterSlope, 1.0f); break;
         case 6: fHost.setMixerParameter(kParameterGlobalDirty, 0.0f); break;
+        case 7: fHost.setGlobalEntropy(0.0f); break;
         default: return false;
         }
         fHost.repaintMixer();
@@ -237,6 +247,11 @@ bool MixerInteractionController::resetControl(const MixerInteractionContext& con
 void MixerInteractionController::updateGlobalDrag(const sms::ui::Point position)
 {
     const float y = position.y;
+    if (fGlobalDrag == 7) {
+        fHost.setGlobalEntropy(midichopper::ui::knobDraggedValue(
+            fGlobalEntropyStart, fGlobalStartY, y, 0.0f, 1.0f, 0.05f, fGlobalAdjustment));
+        return;
+    }
     if (fGlobalDrag < 0 || fGlobalDrag >= 5)
         return;
     float startValue = 0.0f;
@@ -280,7 +295,7 @@ void MixerInteractionController::updateSampleDrag(const MixerInteractionContext&
 {
     auto mixer = context.mixer;
     const float y = position.y;
-    if (fSampleDrag < 0 || fSampleDrag >= 5)
+    if (fSampleDrag < 0 || (fSampleDrag >= 5 && fSampleDrag != 7))
         return;
     float startValue = 0.0f;
     float minimum = 0.0f;
@@ -311,6 +326,10 @@ void MixerInteractionController::updateSampleDrag(const MixerInteractionContext&
         startValue = fSampleStart.highpass;
         steppedIncrement = 0.05f;
         break;
+    case 7:
+        startValue = fSampleStart.entropy;
+        steppedIncrement = 0.05f;
+        break;
     default:
         return;
     }
@@ -330,6 +349,7 @@ void MixerInteractionController::updateSampleDrag(const MixerInteractionContext&
         break;
     case 3: mixer.lowpass = adjusted; break;
     case 4: mixer.highpass = adjusted; break;
+    case 7: mixer.entropy = adjusted; break;
     default:
         return;
     }
@@ -337,7 +357,7 @@ void MixerInteractionController::updateSampleDrag(const MixerInteractionContext&
     const auto& old = context.mixer;
     if (mixer.gainDecibels == old.gainDecibels && mixer.pan == old.pan &&
         mixer.tuneSemitones == old.tuneSemitones && mixer.lowpass == old.lowpass &&
-        mixer.highpass == old.highpass)
+        mixer.highpass == old.highpass && mixer.entropy == old.entropy)
         return;
     fSampleChanged = true;
     fHost.commitPadMixer(context.selectedPad, mixer);
@@ -536,7 +556,7 @@ bool MixerInteractionController::sampleMixerPress(const MixerInteractionContext&
 {
     const bool knob = isTarget(clicked, InteractiveType::mixerKnob);
     const bool label = isTarget(clicked, InteractiveType::mixerValueLabel);
-    if ((knob || label) && clicked.index >= 5) {
+    if ((knob || label) && (clicked.index == 5 || clicked.index == 6)) {
         auto mixer = context.mixer;
         if (clicked.index == 5) // SLOPE button: each click cycles 6 / 12 / 24 dB
             mixer.filterSlope = static_cast<float>((std::lround(mixer.filterSlope) + 1) % 3);
@@ -576,7 +596,7 @@ bool MixerInteractionController::globalMixerPress(const MixerInteractionContext&
 {
     const bool knob = isTarget(clicked, InteractiveType::globalMixerKnob);
     const bool label = isTarget(clicked, InteractiveType::globalMixerValueLabel);
-    if ((knob || label) && clicked.index >= 5) {
+    if ((knob || label) && (clicked.index == 5 || clicked.index == 6)) {
         if (clicked.index == 5) // SLOPE button: each click cycles 6 / 12 / 24 dB
             setWheelValue(kParameterGlobalFilterSlope,
                 static_cast<float>((std::lround(context.globalRaw[5]) + 1) % 3));
@@ -602,6 +622,7 @@ bool MixerInteractionController::globalMixerPress(const MixerInteractionContext&
     fGlobalDrag = clicked.index;
     fGlobalStartY = position.y;
     fGlobalStart = context.globalRaw;
+    fGlobalEntropyStart = context.globalEntropy;
     fGlobalAdjustment = adjustment;
     return true;
 }
@@ -676,9 +697,10 @@ bool MixerInteractionController::releaseKnob(const MixerInteractionContext& cont
             const auto knob = midichopper::ui::target(
                 midichopper::ui::InteractiveType::globalMixerKnob, fGlobalDrag);
             const auto parameter = midichopper::ui::globalValueParameterForTarget(knob);
-            fHost.editMixerParameter(parameter, true);
+            const bool hostParameter = fGlobalDrag != 7;
+            if (hostParameter) fHost.editMixerParameter(parameter, true);
             static_cast<void>(resetControl(context, knob));
-            fHost.editMixerParameter(parameter, false);
+            if (hostParameter) fHost.editMixerParameter(parameter, false);
             fResetPointerCaptured = false; // the button is already up
         }
         fGlobalDrag = -1;
@@ -765,6 +787,10 @@ bool MixerInteractionController::wheel(const MixerInteractionContext& context,
         case 6:
             mixer.dirty = mixer.dirty >= 0.5f ? 0.0f : 1.0f;
             break;
+        case 7:
+            mixer.entropy = midichopper::ui::knobWheelAdjustedValue(
+                mixer.entropy, delta, 0.01f, 0.1f, 0.0f, 1.0f, adjustment);
+            break;
         default:
             return false;
         }
@@ -797,6 +823,10 @@ bool MixerInteractionController::wheel(const MixerInteractionContext& context,
         case 6:
             setWheelValue(kParameterGlobalDirty,
                 context.globalRaw[6] >= 0.5f ? 0.0f : 1.0f);
+            break;
+        case 7:
+            fHost.setGlobalEntropy(midichopper::ui::knobWheelAdjustedValue(
+                context.globalEntropy, delta, 0.01f, 0.1f, 0.0f, 1.0f, adjustment));
             break;
         default:
             return false;

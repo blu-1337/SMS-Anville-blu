@@ -414,6 +414,11 @@ void drawGlobalMixer(const ViewRenderContext& ctx)
                     ctx.state.globalFilterSlope);
     drawGlobalGspToggle(ctx);
     drawVintageButton(ctx, false);
+    char entropy[16];
+    std::snprintf(entropy, sizeof(entropy), sms::ui::dpf::themeFormat("%.0f%%"),
+                  ctx.state.globalEntropy * 100.0f);
+    drawMixerKnob(ctx, uiLayout::globalMixerKnob(7), InteractiveType::globalMixerKnob, 7, "ENTROPY",
+                  ctx.state.globalEntropy, 0.0f, 1.0f, entropy);
 }
 
 void drawControlPanelBacking(const ViewRenderContext& ctx)

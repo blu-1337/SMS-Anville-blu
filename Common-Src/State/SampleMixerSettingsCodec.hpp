@@ -10,8 +10,8 @@
 
 namespace sms::state {
 
-/** MX9 = the twelve MX7 fields, the eight VintageSettings fields in declaration order (MX8),
- * then the GSP flag. */
+/** MX10 = the twelve MX7 fields, the eight VintageSettings fields in declaration order (MX8),
+ * the GSP flag (MX9), then the ENTROPY amount. */
 [[nodiscard]] inline std::string encodeSampleMixerSettings(
     const dsp::SampleMixerSettings& requested)
 {
@@ -19,33 +19,41 @@ namespace sms::state {
     const auto& v = settings.vintage;
     char encoded[512]{};
     std::snprintf(encoded, sizeof(encoded),
-                  "MX9;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;"
-                  "%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g",
+                  "MX10;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;"
+                  "%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g",
                   settings.gainDecibels, settings.pan, settings.tuneSemitones,
                   settings.lowpass, settings.highpass, settings.filterSlope, settings.dirty,
                   settings.reverse, settings.globalMixer, settings.chokeGroup,
                   settings.outputBus, settings.holdLoop,
                   v.model, v.voicing, v.bits, v.rateHz, v.driveDb, v.toneOctaves, v.mix,
-                  v.resonance, settings.gsp);
+                  v.resonance, settings.gsp, settings.entropy);
     return encoded;
 }
 
 [[nodiscard]] inline bool decodeSampleMixerSettings(
     const char* const encoded, dsp::SampleMixerSettings& destination) noexcept
 {
-    if (encoded == nullptr || std::strncmp(encoded, "MX", 2U) != 0 ||
-        encoded[2] < '1' || encoded[2] > '9' || encoded[3] != ';')
+    if (encoded == nullptr || std::strncmp(encoded, "MX", 2U) != 0)
         return false;
-    const int version = encoded[2] - '0';
-    const char* cursor = encoded + 4U;
+    int version = 0;
+    const char* cursor = encoded + 2U;
+    if (std::strncmp(cursor, "10;", 3U) == 0) {
+        version = 10;
+        cursor += 3U;
+    } else if (cursor[0] >= '1' && cursor[0] <= '9' && cursor[1] == ';') {
+        version = cursor[0] - '0';
+        cursor += 2U;
+    } else {
+        return false;
+    }
     // Slot 11 = hold loop: states older than MX7 had no such field and always looped, so they decode as On.
     // Slots 12-19 = vintage FX: states older than MX8 decode Off (the defaults).
-    // Slot 20 = GSP: states older than MX9 decode Off.
+    // Slot 20 = GSP: states older than MX9 decode Off. Slot 21 = ENTROPY: older than MX10 decode 0.
     const dsp::VintageSettings off{};
-    float values[21]{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f,
+    float values[22]{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f,
                      off.model, off.voicing, off.bits, off.rateHz, off.driveDb,
-                     off.toneOctaves, off.mix, off.resonance, 0.0f};
-    constexpr std::size_t kCounts[10]{0U, 3U, 7U, 8U, 9U, 10U, 11U, 12U, 20U, 21U};
+                     off.toneOctaves, off.mix, off.resonance, 0.0f, 0.0f};
+    constexpr std::size_t kCounts[11]{0U, 3U, 7U, 8U, 9U, 10U, 11U, 12U, 20U, 21U, 22U};
     const std::size_t count = kCounts[version];
     for (std::size_t index = 0; index < count; ++index) {
         char* end = nullptr;
@@ -77,6 +85,7 @@ namespace sms::state {
     decoded.vintage = {values[12], values[13], values[14], values[15], values[16], values[17],
                        values[18], values[19]};
     decoded.gsp = values[20];
+    decoded.entropy = values[21];
     destination = dsp::sanitize(decoded);
     return true;
 }

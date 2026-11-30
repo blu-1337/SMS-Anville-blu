@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(SMSAnvilleSampler VERSION 1.3.0 LANGUAGES C CXX)
+project(SMSAnvilleSampler VERSION 1.3.1 LANGUAGES C CXX)
 set(ANVILLESAMPLER_PRERELEASE "")
 set(ANVILLESAMPLER_RELEASE_VERSION "${PROJECT_VERSION}")
 if(NOT ANVILLESAMPLER_PRERELEASE STREQUAL "")
@@ -507,6 +507,9 @@ if(BUILD_TESTING)
   add_executable(anvillesampler_gsp_pitch_tests tests/gsp_pitch_tests.cpp)
   target_link_libraries(anvillesampler_gsp_pitch_tests PRIVATE anvillesampler_core)
   add_test(NAME gsp-pitch COMMAND anvillesampler_gsp_pitch_tests)
+  add_executable(anvillesampler_entropy_tests tests/entropy_tests.cpp)
+  target_link_libraries(anvillesampler_entropy_tests PRIVATE anvillesampler_core)
+  add_test(NAME entropy COMMAND anvillesampler_entropy_tests)
 
   add_executable(anvillesampler_resampling_tests
     tests/resampling_tests.cpp

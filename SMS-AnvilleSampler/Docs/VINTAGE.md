@@ -31,3 +31,14 @@ changing view or arming also closes it.
 Both are saved with the project. Pad changes can be undone; global changes
 cannot. Neither is available for host automation. Export Processed does not
 apply Vintage. Buttons are unavailable while armed.
+
+## ENTROPY
+
+**ENTROPY** adds tiny per-hit variation so repeated hits sound less robotic:
+volume (up to 0.5 dB), pan, start point, trigger timing (up to 3 ms), filter
+cutoff, a fraction-of-a-cent wow and a -80 dBFS noise floor while a pad sounds.
+Pitch and wow apply only to pads that are already repitched. Set it per pad
+(Sample Editor, right of HIGHPASS) or for every pad (**GLOBAL MIXER**, right of
+VINTAGE); the two add up to 100%. Both default to 0, which plays exactly as
+before. Double- or middle-click resets a knob. Saved with the project; pad
+changes can be undone, the global knob cannot.

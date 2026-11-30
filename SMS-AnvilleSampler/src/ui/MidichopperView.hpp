@@ -122,6 +122,7 @@ struct ViewState {
     bool topGspOn = false;
     sms::dsp::VintageSettings globalVintage{};
     int vintagePopup = -1;      // open vintage FX popup target, -1 closed
+    float globalEntropy = 0.0f; // global ENTROPY 0..1 (GLOBAL MIXER knob)
 };
 
 void draw(DGL_NAMESPACE::NanoVG& canvas, const ViewState& state);

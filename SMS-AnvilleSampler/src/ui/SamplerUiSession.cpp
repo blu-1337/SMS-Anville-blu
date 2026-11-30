@@ -1,4 +1,5 @@
 #include "SamplerUiSession.hpp"
+#include "DSP/Entropy.hpp"
 #include "State/VintageSettingsCodec.hpp"
 #include "VintagePanel.hpp"
 
@@ -522,6 +523,12 @@ bool SamplerUiSession::acceptState(const char *key, const char *value)
 
     if (std::strcmp(key, kGlobalGspKey) == 0) {
         fState.globalGsp = value != nullptr && std::strcmp(value, "1") == 0;
+        fHost.repaintUi();
+        return true;
+    }
+
+    if (std::strcmp(key, kGlobalEntropyKey) == 0) {
+        fState.globalEntropy = sms::dsp::parseEntropyAmount(value);
         fHost.repaintUi();
         return true;
     }
@@ -1492,6 +1499,20 @@ void SamplerUiSession::toggleGlobalGsp()
     if (fCapabilities.stateTransport)
         fHost.sendUiState(kGlobalGspKey, fState.globalGsp ? "1" : "0");
     setLocalStatus(fState.globalGsp ? "GSP on for all pads" : "GSP off globally");
+}
+
+void SamplerUiSession::setGlobalEntropy(const float amount)
+{
+    const float clamped = sms::dsp::entropyAmount(amount, 0.0f);
+    if (clamped == fState.globalEntropy)
+        return;
+    fState.globalEntropy = clamped;
+    if (fCapabilities.stateTransport) {
+        char text[32];
+        sms::dsp::formatEntropyAmount(text, sizeof(text), clamped);
+        fHost.sendUiState(kGlobalEntropyKey, text);
+    }
+    fHost.repaintUi();
 }
 
 void SamplerUiSession::toggleSampleGsp()

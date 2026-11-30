@@ -3039,7 +3039,7 @@ void gspGeometry()
           "header GSP sits between the logo glow and the detection ON/OFF button");
     const auto global = layout::globalMixerGsp;
     const auto tune = layout::globalMixerKnob(2);
-    check(global.x == 1000.0f && global.y == 569.0f && global.width == 56.0f && global.height == 22.0f &&
+    check(global.x == 1000.0f && global.y == 561.0f && global.width == 56.0f && global.height == 22.0f &&
           global.x >= tune.x && global.x + global.width <= tune.x + tune.width &&
           within(global, layout::sidePanel) && apart(global, layout::monitor) &&
           apart(global, layout::globalMixerValueLabel(2)),
@@ -3058,6 +3058,41 @@ void gspGeometry()
         check(apart(pad, layout::mixerKnob(knob)), "Sample Editor GSP clears every mixer control");
 }
 
+// ENTROPY knobs: the pad one right of HIGHPASS, the global one right of the narrowed VINTAGE
+// button; neither overlaps any neighbour, and both value labels sit inside their panels.
+template<class Apart, class Within>
+void entropyKnobGeometry(const Apart& apart, const Within& within)
+{
+    namespace layout = midichopper::ui::layout;
+    const auto pad = layout::mixerKnob(7);
+    const auto padLabel = layout::mixerValueLabel(7);
+    check(pad.width == 80.0f && pad.height == 72.0f && pad.y == layout::mixerKnob(4).y &&
+              within(pad, layout::mainPanel) && within(padLabel, layout::mainPanel) &&
+              pad.x + pad.width < layout::padGlobalMixerSeparator.x,
+          "pad ENTROPY shares the pad mixer row inside the panel");
+    const sms::ui::Rect padNeighbours[]{layout::padVintage, layout::padGsp, layout::padLoop,
+        layout::padGlobalMixer, layout::padDirection, layout::padGlobalMixerSeparator,
+        layout::padMixerSeparator, layout::envelopeGraph};
+    for (const auto& other : padNeighbours)
+        check(apart(pad, other) && apart(padLabel, other), "pad ENTROPY clears its neighbours");
+    for (int knob = 0; knob < 7; ++knob)
+        check(apart(pad, layout::mixerKnob(knob)) && apart(padLabel, layout::mixerValueLabel(knob)),
+              "pad ENTROPY clears every other pad mixer control");
+    const auto global = layout::globalMixerKnob(7);
+    const auto globalLabel = layout::globalMixerValueLabel(7);
+    check(within(global, layout::sidePanel) && within(globalLabel, layout::sidePanel) &&
+              within(globalLabel, global),
+          "global ENTROPY and its value label sit inside the side panel");
+    const sms::ui::Rect globalNeighbours[]{layout::globalVintage, layout::globalMixerGsp,
+        layout::monitor, layout::globalDirection};
+    for (const auto& other : globalNeighbours)
+        check(apart(global, other) && apart(globalLabel, other), "global ENTROPY clears its neighbours");
+    for (int knob = 1; knob < 7; ++knob)
+        check(apart(global, layout::globalMixerKnob(knob)) &&
+                  (knob == 5 || apart(globalLabel, layout::globalMixerValueLabel(knob))),
+              "global ENTROPY clears every other global mixer control");
+}
+
 void vintageGeometryAndMapping()
 {
     using namespace midichopper::ui;
@@ -3071,20 +3106,22 @@ void vintageGeometryAndMapping()
                inner.y + inner.height <= outer.y + outer.height;
     };
     const auto global = layout::globalVintage;
-    check(global.x == 994.0f && global.y == 608.0f && global.width == 222.0f && global.height == 32.0f &&
+    check(global.x == 994.0f && global.y == 600.0f && global.width == 140.0f && global.height == 32.0f &&
           within(global, layout::sidePanel) && apart(global, layout::globalMixerGsp) &&
           apart(global, layout::monitor), "global vintage button sits in its slot");
-    for (int knob = 1; knob < 7; ++knob)
+    for (int knob = 1; knob < 8; ++knob)
         check(apart(global, layout::globalMixerKnob(knob)), "global vintage clears the global mixer");
     const auto pad = layout::padVintage;
-    check(pad.x == 650.0f && pad.y == 604.0f && pad.width == 150.0f && pad.height == 34.0f &&
+    check(pad.x == 722.0f && pad.y == 604.0f && pad.width == 124.0f && pad.height == 34.0f &&
+          pad.x + pad.width < layout::padGlobalMixerSeparator.x &&
           within(pad, layout::mainPanel) && apart(pad, layout::padGsp) && apart(pad, layout::padLoop) &&
           apart(pad, layout::padGlobalMixer) && apart(pad, layout::padDirection) &&
           apart(pad, layout::padChoke) && apart(pad, layout::padOutput) &&
           apart(pad, layout::envelopeGraph), "pad vintage button clears the editor controls");
-    for (int knob = 0; knob < 7; ++knob)
+    for (int knob = 0; knob < 8; ++knob)
         check(apart(pad, layout::mixerKnob(knob)) && apart(pad, layout::mixerValueLabel(knob)),
               "pad vintage button clears the pad mixer");
+    entropyKnobGeometry(apart, within);
 
     std::vector<sms::ui::Rect> controls{layout::vintageClose};
     for (int i = 0; i < 3; ++i) controls.push_back(layout::vintageModel(i));

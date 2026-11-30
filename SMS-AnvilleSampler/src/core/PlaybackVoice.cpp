@@ -5,6 +5,10 @@
 
 namespace midichopper {
 
+namespace {
+constexpr std::uint32_t kEntropyFadeFrames = 16U; // start-offset fade-in (0.33 ms at 48 kHz)
+}
+
 void PlaybackVoice::start(const Parameters& parameters, const std::uint8_t velocity,
                           const Mode mode, const std::int16_t triggerNote,
                           const std::uint64_t order) noexcept {
@@ -32,20 +36,59 @@ void PlaybackVoice::start(const Parameters& parameters, const std::uint8_t veloc
     const double sourceRate = parameters.sourceSampleRate;
     reverse_ = (mixer.reverse >= 0.5f) != (globalMixer && global.reverse);
     position_ = static_cast<double>(startFrame);
+    entropy_ = sms::dsp::entropyAmount(mixer.entropy, global.entropy);
+    entropyHit_ = {};
+    entropyGain_ = 1.0f;
+    entropyPitch_ = 1.0;
+    delayLeft_ = fadeLeft_ = 0U;
+    noiseAmp_ = 0.0f;
+    wowActive_ = false;
+    wowFactor_ = 1.0;
+    wowCounter_ = 0U;
+    if (entropy_ > 0.0f) {
+        const std::uint64_t seed = order * 0xD1B54A32D192ED03ULL ^
+            static_cast<std::uint64_t>(static_cast<std::uint16_t>(triggerNote));
+        entropyHit_ = sms::dsp::drawEntropyHit(seed, entropy_);
+        entropyGain_ = std::pow(10.0f, entropyHit_.gainDb / 20.0f);
+        entropyPitch_ = std::exp2(static_cast<double>(entropyHit_.cents) / 1200.0);
+        delayLeft_ = static_cast<std::uint32_t>(entropyHit_.delayMs * 0.001 * sampleRate);
+        noiseState_ = entropyHit_.noiseSeed;
+        noiseAmp_ = sms::dsp::kEntropyNoise * entropy_;
+        wowPhase_ = entropyHit_.wowPhase;
+        wowIncrement_ = static_cast<float>(entropyHit_.wowHz * sms::dsp::kEntropyControlFrames /
+                                           std::max(1.0, sampleRate));
+        wowDepth_ = sms::dsp::kEntropyWowCents * entropy_ * (0.69314718f / 1200.0f);
+        wowFactor_ = 1.0 + static_cast<double>(wowDepth_ * sms::dsp::entropyLfoShape(wowPhase_));
+        // Start offset in playback frames (reverse is already folded in), at most 1/8 of the
+        // region; loop passes restart at the region start. A short fade avoids a click.
+        double offset = std::min(
+            static_cast<double>(entropyHit_.offsetMs) * 0.001 * (sourceRate > 1.0 ? sourceRate : sampleRate),
+            static_cast<double>(endFrame - startFrame) / 8.0);
+        if (sourceRate == sampleRate) // keep a unity-rate read on whole frames (cheap direct read)
+            offset = std::floor(offset);
+        if (offset > 0.0) {
+            position_ += offset;
+            fadeLeft_ = kEntropyFadeFrames;
+        }
+    }
     const float gain = sms::dsp::sampleGain(mixer);
     const float pan = std::clamp(mixer.pan + (globalMixer ? global.pan : 0.0f), -1.0f, 1.0f);
     const double tuneRatio = std::exp2(
         static_cast<double>(mixer.tuneSemitones + (globalMixer ? global.tuneSemitones : 0.0f)) / 12.0);
-    gainLeft_ = gain * (pan > 0.0f ? 1.0f - pan : 1.0f);
-    gainRight_ = gain * (pan < 0.0f ? 1.0f + pan : 1.0f);
+    applyEntropyGains(gain, pan);
     dirty_ = mixer.dirty >= 0.5f || (globalMixer && global.dirty >= 0.5f);
     padFilters_.reset();
     globalFilters_.reset();
-    padFilters_.configure(mixer, sampleRate);
-    globalFilters_.configure({0.0f, 0.0f, 0.0f,
+    padFilters_.configure(entropyFilters(mixer), sampleRate);
+    globalFilters_.configure(entropyFilters({0.0f, 0.0f, 0.0f,
         globalMixer ? global.lowpass : 0.0f,
-        globalMixer ? global.highpass : 0.0f, global.filterSlope}, sampleRate);
+        globalMixer ? global.highpass : 0.0f, global.filterSlope}), sampleRate);
     step_ = (sourceRate / sampleRate) * tuneRatio;
+    // Pitch and wow only where the read is already resampled: on a unity-rate read they would
+    // force the full sinc kernel for a fraction of a cent (Docs/AI/ENTROPY.md).
+    wowActive_ = entropy_ > 0.0f && step_ != 1.0;
+    if (wowActive_)
+        step_ *= entropyPitch_;
     resampler_.configure(step_);
     const float regionSeconds = static_cast<float>(endFrame - startFrame) /
         static_cast<float>((sourceRate > 1.0 ? sourceRate : sampleRate) *
@@ -93,15 +136,19 @@ bool PlaybackVoice::refresh(const Parameters& parameters) noexcept {
     const float pan = std::clamp(mixer.pan + (globalMixer ? global.pan : 0.0f), -1.0f, 1.0f);
     const double tuneRatio = std::exp2(
         static_cast<double>(mixer.tuneSemitones + (globalMixer ? global.tuneSemitones : 0.0f)) / 12.0);
-    gainLeft_ = gain * (pan > 0.0f ? 1.0f - pan : 1.0f);
-    gainRight_ = gain * (pan < 0.0f ? 1.0f + pan : 1.0f);
+    applyEntropyGains(gain, pan);
     dirty_ = mixer.dirty >= 0.5f || (globalMixer && global.dirty >= 0.5f);
-    padFilters_.configure(mixer, sampleRate);
-    globalFilters_.configure({0.0f, 0.0f, 0.0f,
+    padFilters_.configure(entropyFilters(mixer), sampleRate);
+    globalFilters_.configure(entropyFilters({0.0f, 0.0f, 0.0f,
         globalMixer ? global.lowpass : 0.0f,
-        globalMixer ? global.highpass : 0.0f, global.filterSlope}, sampleRate);
+        globalMixer ? global.highpass : 0.0f, global.filterSlope}), sampleRate);
     const double sourceRate = parameters.sourceSampleRate;
     step_ = (sourceRate / sampleRate) * tuneRatio;
+    // Pitch and wow only where the read is already resampled: on a unity-rate read they would
+    // force the full sinc kernel for a fraction of a cent (Docs/AI/ENTROPY.md).
+    wowActive_ = entropy_ > 0.0f && step_ != 1.0;
+    if (wowActive_)
+        step_ *= entropyPitch_;
     resampler_.configure(step_);
     const float regionSeconds = static_cast<float>(endFrame_ - startFrame_) /
         static_cast<float>((sourceRate > 1.0 ? sourceRate : sampleRate) *
@@ -120,6 +167,28 @@ bool PlaybackVoice::refresh(const Parameters& parameters) noexcept {
         releaseFromEnd_ = false;
     }
     return true;
+}
+
+void PlaybackVoice::applyEntropyGains(float gain, float pan) noexcept {
+    if (entropy_ > 0.0f) {
+        gain *= entropyGain_;
+        pan = std::clamp(pan + entropyHit_.pan, -1.0f, 1.0f);
+    }
+    gainLeft_ = gain * (pan > 0.0f ? 1.0f - pan : 1.0f);
+    gainRight_ = gain * (pan < 0.0f ? 1.0f + pan : 1.0f);
+}
+
+sms::dsp::SampleMixerSettings PlaybackVoice::entropyFilters(
+    const sms::dsp::SampleMixerSettings& mixer) const noexcept {
+    if (entropy_ <= 0.0f || entropyHit_.tone == 0.0f)
+        return mixer;
+    // Only an active filter moves (a few percent of its cutoff); an open one stays open.
+    auto shifted = mixer;
+    if (shifted.lowpass > 0.0f)
+        shifted.lowpass = std::clamp(shifted.lowpass + entropyHit_.tone, 1.0e-4f, 1.0f);
+    if (shifted.highpass > 0.0f)
+        shifted.highpass = std::clamp(shifted.highpass + entropyHit_.tone, 1.0e-4f, 1.0f);
+    return shifted;
 }
 
 void PlaybackVoice::configureVintage(const sms::dsp::VintageSettings& settings,
@@ -213,6 +282,14 @@ bool PlaybackVoice::render(const SampleStoragePool& pool,
         playing_ = false;
         return false;
     }
+    if (delayLeft_ != 0U) { // ENTROPY trigger delay: silent, nothing advances
+        if (chokeLeft_ != 0U) {
+            hardStop();
+            return false;
+        }
+        --delayLeft_;
+        return true;
+    }
     bool chokeFinished = false;
     const auto pos = position_;
     // The cursor, cut points and envelope use left-to-right playback
@@ -237,6 +314,10 @@ bool PlaybackVoice::render(const SampleStoragePool& pool,
         voiceGain *= static_cast<float>(chokeLeft_) / static_cast<float>(chokeTotal_);
         if (--chokeLeft_ == 0U)
             chokeFinished = true;
+    }
+    if (fadeLeft_ != 0U) {
+        voiceGain *= 1.0f - static_cast<float>(fadeLeft_) / static_cast<float>(kEntropyFadeFrames + 1U);
+        --fadeLeft_;
     }
     float sampleL = 0.0f, sampleR = 0.0f;
     const bool gspRead = gspBlend_ > 0.0f || gspTarget_ > 0.0f;
@@ -312,9 +393,23 @@ bool PlaybackVoice::render(const SampleStoragePool& pool,
     vintage_.process(sampleL, sampleR); // first on the pad; exact bypass when Off
     padFilters_.process(sampleL, sampleR);
     globalFilters_.process(sampleL, sampleR);
+    if (noiseAmp_ != 0.0f) { // ENTROPY noise floor, gated by the envelope through voiceGain
+        sampleL += sms::dsp::entropyNoise(noiseState_) * noiseAmp_;
+        sampleR += sms::dsp::entropyNoise(noiseState_) * noiseAmp_;
+    }
     outL += sampleL * voiceGain * gainLeft_;
     outR += sampleR * voiceGain * gainRight_;
-    position_ += step;
+    if (wowActive_) {
+        position_ += step * wowFactor_;
+        if (++wowCounter_ >= sms::dsp::kEntropyControlFrames) {
+            wowCounter_ = 0U;
+            wowPhase_ += wowIncrement_;
+            if (wowPhase_ >= 1.0f) wowPhase_ -= 1.0f;
+            wowFactor_ = 1.0 + static_cast<double>(wowDepth_ * sms::dsp::entropyLfoShape(wowPhase_));
+        }
+    } else {
+        position_ += step;
+    }
     const bool reachedEnd = position_ >= n;
     if (looping && reachedEnd) {
         position_ = startFrame_ + std::fmod(

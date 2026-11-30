@@ -697,7 +697,7 @@ PlaybackVoice::Parameters SamplerEngine::voiceParameters(const std::uint32_t pad
     parameters.sampleRate = sample_rate_;
     parameters.global = {settings_.pan, settings_.tuneSemitones, settings_.lowpass,
         settings_.highpass, settings_.filterSlope, settings_.dirty, settings_.reverse,
-        globalGsp_.load(std::memory_order_acquire)};
+        globalGsp_.load(std::memory_order_acquire), globalEntropy_.load(std::memory_order_acquire)};
     return parameters;
 }
 
@@ -2175,6 +2175,7 @@ sms::dsp::SampleMixerSettings SamplerEngine::padMixerSettings(
             p.mixerVintageMix.load(std::memory_order_acquire),
             p.mixerVintageResonance.load(std::memory_order_acquire)},
         p.mixerGsp.load(std::memory_order_acquire),
+        p.mixerEntropy.load(std::memory_order_acquire),
     });
 }
 
@@ -2207,7 +2208,8 @@ void SamplerEngine::setPadMixerSettingsDirect(
         p.mixerVintageToneOctaves.load(std::memory_order_acquire) != settings.vintage.toneOctaves ||
         p.mixerVintageMix.load(std::memory_order_acquire) != settings.vintage.mix ||
         p.mixerVintageResonance.load(std::memory_order_acquire) != settings.vintage.resonance ||
-        p.mixerGsp.load(std::memory_order_acquire) != settings.gsp;
+        p.mixerGsp.load(std::memory_order_acquire) != settings.gsp ||
+        p.mixerEntropy.load(std::memory_order_acquire) != settings.entropy;
     // Bypassing the master changes only its contribution to direction. Keep
     // the latched local direction, current source position, and envelope.
     if (redirectGlobal && settings_.reverse &&
@@ -2234,6 +2236,7 @@ void SamplerEngine::setPadMixerSettingsDirect(
     p.mixerVintageMix.store(settings.vintage.mix, std::memory_order_release);
     p.mixerVintageResonance.store(settings.vintage.resonance, std::memory_order_release);
     p.mixerGsp.store(settings.gsp, std::memory_order_release);
+    p.mixerEntropy.store(settings.entropy, std::memory_order_release);
     if (changed)
         p.generation.fetch_add(1U, std::memory_order_release);
 }

@@ -32,7 +32,7 @@ MixerInteractionContext SamplerInputController::mixerContext() const noexcept
         fSession.chopEditor().active() || s.armed ? MixerValueEntryView::cutPoints
             : s.editorMode ? MixerValueEntryView::sampleEditor : MixerValueEntryView::main,
         s.monitorGain, {s.gain, s.globalPan, s.globalTune, s.globalLowpass,
-                       s.globalHighpass, s.globalFilterSlope, s.globalDirty}};
+                       s.globalHighpass, s.globalFilterSlope, s.globalDirty}, s.globalEntropy};
 }
 
 sms::ui::waveform::EnvelopeGeometry SamplerInputController::envelopeGeometry() const noexcept

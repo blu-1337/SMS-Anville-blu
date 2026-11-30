@@ -321,6 +321,7 @@ inline void resetMixerKnob(sms::dsp::SampleMixerSettings& settings,
     case 4: settings.highpass = 0.0f; break;
     case 5: settings.filterSlope = 0.0f; break;
     case 6: settings.dirty = 0.0f; break;
+    case 7: settings.entropy = 0.0f; break;
     default: return;
     }
     settings = sms::dsp::sanitize(settings);
@@ -881,7 +882,7 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
             return target(InteractiveType::padChoke);
         if (uiLayout::padOutput.contains(point))
             return target(InteractiveType::padOutput);
-        for (int slider = 0; slider < 7; ++slider) {
+        for (int slider = 0; slider < 8; ++slider) {
             if (slider != 5 && uiLayout::mixerValueLabel(slider).contains(point))
                 return target(InteractiveType::mixerValueLabel, slider);
             if (uiLayout::mixerKnob(slider).contains(point))
@@ -1030,7 +1031,7 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         return target(InteractiveType::globalVintage);
     if (!context.armed && uiLayout::globalMixerGsp.contains(point))
         return target(InteractiveType::globalGsp);
-    for (int knob = 1; !context.armed && knob < 7; ++knob) {
+    for (int knob = 1; !context.armed && knob < 8; ++knob) {
         if (knob != 5 && uiLayout::globalMixerValueLabel(knob).contains(point))
             return target(InteractiveType::globalMixerValueLabel, knob);
         if (uiLayout::globalMixerKnob(knob).contains(point))

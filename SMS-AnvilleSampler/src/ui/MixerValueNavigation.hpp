@@ -22,7 +22,7 @@ enum class MixerValueEntryView { main, sampleEditor, cutPoints };
         return control;
     if (isTarget(control, InteractiveType::levelFader) && control.index >= 0 && control.index < 2)
         return target(InteractiveType::levelValueLabel, control.index);
-    if (control.index < 0 || control.index >= 5)
+    if (control.index < 0 || (control.index >= 5 && control.index != 7))
         return sms::ui::kNoInteractiveTarget;
     if (isTarget(control, InteractiveType::globalMixerKnob))
         return target(InteractiveType::globalMixerValueLabel, control.index);

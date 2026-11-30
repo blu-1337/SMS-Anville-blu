@@ -71,5 +71,7 @@ inline constexpr const char* kPadAnalysisStatusKey = "pad_analysis_status";
 inline constexpr const char* kGlobalVintageKey = "global_vintage";
 // Global GSP pitch mode, "1" or "0"; durable, not a host parameter, not undoable (Docs/AI/VINTAGE-FX.md).
 inline constexpr const char* kGlobalGspKey = "global_gsp";
+// Global ENTROPY amount "0".."1"; durable, not a host parameter, not undoable (Docs/AI/ENTROPY.md).
+inline constexpr const char* kGlobalEntropyKey = "global_entropy";
 
 } // namespace midichopper::plugin

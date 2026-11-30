@@ -472,6 +472,23 @@ void mainSampleViewRoutes()
     check(f.input.keyboard(InputKey::deleteText, true), "Delete handled");
     check(mainSampleVerbs(f, MainSampleVerb::remove) == 1U, "Delete sends D");
 
+    // Right-click on a slice's number box opens its menu; Delete there sends one D.
+    auto& main = f.session.mainSample();
+    const auto box = center(mainSampleBadgeRect(main.displaySlices(), main.viewport(), 0U));
+    f.click(box, InputButton::right);
+    check(main.sliceMenu() == 1U && mainSampleVerbs(f, MainSampleVerb::remove) == 1U,
+          "right-click on a number box only opens the menu");
+    f.click(waveformPoint, InputButton::right);
+    check(main.sliceMenu() == 0U, "a right-click elsewhere closes it");
+    f.click(waveformPoint, InputButton::right);
+    check(main.sliceMenu() == 0U, "right-click away from a number box opens nothing");
+    f.click(box, InputButton::right);
+    f.click(center(mainSampleSliceDeleteRect(main.displaySlices(), main.viewport(), 0U)));
+    check(mainSampleVerbs(f, MainSampleVerb::remove) == 2U && main.sliceMenu() == 0U &&
+          mainSampleRequests(f).back().sliceId == 1U, "the menu's Delete removes that slice");
+    f.click(box, InputButton::right);
+    check(f.input.keyboard(InputKey::escape, true) && main.sliceMenu() == 0U, "Escape closes the menu");
+
     // A drag on the waveform selects; releasing over a pad assigns it.
     f.input.mouse({100.0f, 240.0f}, InputButton::left, true);
     f.input.motion({200.0f, 240.0f});

@@ -561,6 +561,14 @@ void drawSidePanel(const ViewRenderContext& ctx, const MainSampleController& mai
         }
     }
 
+    if (const int menu = main.sliceMenuIndex(); menu >= 0) {
+        const auto item = mainSampleSliceDeleteRect(main.displaySlices(), main.viewport(),
+                                                                 static_cast<std::size_t>(menu));
+        if (item.width > 0.0f)
+            sms::ui::dpf::drawSegment(ctx.canvas, item, "Delete", false, colors.intentDanger,
+                                      hovered(ctx, InteractiveType::mainSampleSliceDelete, menu));
+    }
+
     const auto status = uiLayout::mainSampleStatus;
     const auto state = main.status().state;
     const char* heading = state == plugin::MainSampleState::loading ? "LOADING"

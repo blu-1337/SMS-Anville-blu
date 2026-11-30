@@ -109,6 +109,18 @@ public:
     /** Moves of the arrange the plug-in confirmed; empty until its reply. Consumed once. */
     [[nodiscard]] std::vector<plugin::ArrangeMove> takeArrangedMoves();
     bool deleteSlice(std::uint16_t sliceId);
+    /** Right-click menu of a slice's number box: the slice it is open for (0 = closed). */
+    [[nodiscard]] std::uint16_t sliceMenu() const noexcept { return fSliceMenu; }
+    void openSliceMenu(const std::uint16_t sliceId) noexcept { fSliceMenu = sliceId; fHost.repaintMainSample(); }
+    void closeSliceMenu() noexcept { if (fSliceMenu != 0U) { fSliceMenu = 0U; fHost.repaintMainSample(); } }
+    /** Index of the menu's slice in displaySlices(); -1 when closed or the slice is gone. */
+    [[nodiscard]] int sliceMenuIndex() const noexcept
+    {
+        const auto& slices = displaySlices();
+        for (std::size_t index = 0; index < slices.size(); ++index)
+            if (fSliceMenu != 0U && slices[index].id == fSliceMenu) return static_cast<int>(index);
+        return -1;
+    }
     bool preview(std::uint32_t start, std::uint32_t end, bool loop);
     void stopPreview();
     /** Moves a looping selection preview to the edited selection without restarting it. */
@@ -351,6 +363,7 @@ private:
     Time fSpectrogramDeadline{};
     plugin::AutoChopMode fAutoMode = plugin::AutoChopMode::transient;
     bool fModeMenu = false;
+    std::uint16_t fSliceMenu = 0U;
     std::uint32_t fAutoCount = 16U;
     std::uint32_t fAutoFirstPad = 0U;
     std::uint64_t fAutoSequence = 0U;

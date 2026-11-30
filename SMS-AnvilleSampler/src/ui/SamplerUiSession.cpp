@@ -1829,6 +1829,7 @@ void SamplerUiSession::closeMainSample()
     if (!fState.mainSampleMode)
         return;
     fState.mainSampleMode = false;
+    fMainSample.closeSliceMenu();
     fMainSample.close();
 }
 

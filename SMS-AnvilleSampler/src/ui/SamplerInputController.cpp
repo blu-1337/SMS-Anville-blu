@@ -68,6 +68,7 @@ sms::ui::InteractiveTarget SamplerInputController::targetAt(const sms::ui::Point
     context.perBankMidi = fSession.state().midiBankMode == 0;
     context.mainSampleConfirm = fSession.mainSample().confirmPending();
     context.mainSampleModeMenu = fSession.mainSample().modeMenuOpen();
+    context.mainSampleSliceMenu = fSession.mainSample().sliceMenuIndex();
     context.mainSampleSlices = fSession.mainSample().displaySlices();
     context.mainSampleViewport = fSession.mainSample().viewport();
     context.mainSampleRangeStart = fSession.mainSample().rangeStart();
@@ -182,6 +183,27 @@ bool SamplerInputController::mouse(const sms::ui::Point position, const InputBut
             return true;
         }
         if (press && s.mainSampleMode && !s.editorMode && !fMenu.open() && !actions.menuOpen() &&
+            !fSession.mainSample().confirmPending() && fSession.mainSample().hasSource()) {
+            // Only a right-click on a slice's number box opens its menu; any right-click closes an open one.
+            auto& main = fSession.mainSample();
+            const bool menuWasOpen = main.sliceMenuIndex() >= 0;
+            main.closeSliceMenu();
+            const auto clicked = targetAt(position);
+            const auto& slices = main.displaySlices();
+            if (isTarget(clicked, InteractiveType::mainSampleBadge) && !main.modeMenuOpen() &&
+                static_cast<std::size_t>(clicked.index) < slices.size()) {
+                const auto id = slices[static_cast<std::size_t>(clicked.index)].id;
+                main.selectSlice(id);
+                main.openSliceMenu(id);
+                fHost.repaintSamplerInput();
+                return true;
+            }
+            if (menuWasOpen) {
+                fHost.repaintSamplerInput();
+                return true;
+            }
+        }
+        if (press && s.mainSampleMode && !s.editorMode && !fMenu.open() && !actions.menuOpen() &&
             !fSession.mainSample().confirmPending() && fSession.mainSample().hasSource() &&
             uiLayout::mainSampleWaveform.contains(position) && !isTarget(targetAt(position), InteractiveType::mainSamplePad)) {
             auto& main = fSession.mainSample();
@@ -278,6 +300,7 @@ bool SamplerInputController::mouse(const sms::ui::Point position, const InputBut
             // A click that dismisses a value entry, list or dialog never also opens the page.
             const bool popup = enteringValue || fSession.dropdown() != 0 ||
                 (s.mainSampleMode && (fSession.mainSample().modeMenuOpen() ||
+                                      fSession.mainSample().sliceMenuIndex() >= 0 ||
                                       fSession.mainSample().confirmPending()));
             if (!popup) {
                 fDonatePressed = true;
@@ -285,7 +308,8 @@ bool SamplerInputController::mouse(const sms::ui::Point position, const InputBut
             }
         }
         // An open list of its own view swallows this click instead.
-        if (fSession.dropdown() == 0 && !(s.mainSampleMode && fSession.mainSample().modeMenuOpen())) {
+        if (fSession.dropdown() == 0 && !(s.mainSampleMode && (fSession.mainSample().modeMenuOpen() ||
+                                                             fSession.mainSample().sliceMenuIndex() >= 0))) {
             if (isTarget(clicked, InteractiveType::tuneButton)) {
                 fSession.tuneNearest();
                 return true;
@@ -411,6 +435,13 @@ bool SamplerInputController::mouse(const sms::ui::Point position, const InputBut
             auto& main = fSession.mainSample();
             if (isTarget(clicked, InteractiveType::mainSampleConfirm)) {
                 main.confirmAssign(clicked.index == 0);
+                fHost.repaintSamplerInput();
+                return true;
+            }
+            if (main.sliceMenuIndex() >= 0) {
+                if (isTarget(clicked, InteractiveType::mainSampleSliceDelete))
+                    static_cast<void>(main.deleteSlice(main.sliceMenu()));
+                main.closeSliceMenu(); // any other click only dismisses the menu
                 fHost.repaintSamplerInput();
                 return true;
             }
@@ -878,6 +909,11 @@ bool SamplerInputController::keyboard(const InputKey key, const bool press, cons
     if (!press || key != InputKey::escape) return false;
     if (fSession.dropdown() != 0) {
         fSession.closeDropdown();
+        return true;
+    }
+    if (fSession.mainSample().sliceMenuIndex() >= 0) {
+        fSession.mainSample().closeSliceMenu();
+        fHost.repaintSamplerInput();
         return true;
     }
     if (fSession.mainSample().modeMenuOpen()) {

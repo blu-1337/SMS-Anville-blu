@@ -46,8 +46,8 @@ the pads shows the whole sample with a box for the visible part.
 
 - Each marker is a slice edge, drawn with the slice number and the colour of
   its pad. Drag a marker to move it; the change is sent when you release.
-  A slice always keeps at least one frame.
-- Click a marker to select its slice and press **Delete** to remove it.
+  Slices keep at least one frame.
+- Click a marker to select its slice and press **Delete**, or right-click its number box.
 - Drag across the waveform to select a range.
 
 ## Pads

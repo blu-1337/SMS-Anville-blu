@@ -90,6 +90,7 @@ enum class InteractiveType : int {
     mainSampleMarker,
     midiBankHint,
     mainSampleBadge, // index = slice; press and drag moves the whole region
+    mainSampleSliceDelete, // the "Delete" item of a number box right-click menu
     mainSampleOverview,
     mainSamplePad,
     mainSampleLoad,
@@ -523,6 +524,7 @@ struct InteractionContext {
     bool holdPlayback = false; // global playback mode is HOLD (per-pad LOOP toggle visible)
     bool mainSampleConfirm = false;
     bool mainSampleModeMenu = false; // auto-chop mode list is open
+    int mainSampleSliceMenu = -1;    // slice index whose number-box menu is open
     int dropdown = 0; // open Sample Editor list: 0 none, 1 CHOKE, 2 OUT
     bool tuneEnabled = false; // header TUNE and its caret have a note to work with
     bool tuneMenu = false;    // the note list under TUNE is open
@@ -588,6 +590,20 @@ struct InteractionContext {
     const float row = narrow ? static_cast<float>(index % 3U) : 0.0f;
     const float left = std::min(x0 + 1.0f, bounds.x + bounds.width - width);
     return {left, bounds.y + 3.0f + row * (layout::sliceBadgeHeight + 1.0f), width, layout::sliceBadgeHeight};
+}
+
+/** The "Delete" item under a slice's number box, kept inside the waveform; zero-size when the box is hidden. */
+[[nodiscard]] inline sms::ui::Rect mainSampleSliceDeleteRect(
+    const std::span<const plugin::MainSampleSlice> slices,
+    const sms::ui::waveform::Viewport& viewport, const std::size_t index) noexcept
+{
+    const auto badge = mainSampleBadgeRect(slices, viewport, index);
+    if (badge.width <= 0.0f)
+        return {};
+    const auto bounds = layout::mainSampleWaveform;
+    constexpr float width = 72.0f;
+    constexpr float height = 24.0f;
+    return {std::min(badge.x, bounds.x + bounds.width - width), badge.y + badge.height + 2.0f, width, height};
 }
 
 /**
@@ -903,6 +919,10 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
                 return target(InteractiveType::mainSampleConfirm, 1);
             return sms::ui::kNoInteractiveTarget;
         }
+        if (context.mainSampleSliceMenu >= 0 &&
+            mainSampleSliceDeleteRect(context.mainSampleSlices, context.mainSampleViewport,
+                static_cast<std::size_t>(context.mainSampleSliceMenu)).contains(point))
+            return target(InteractiveType::mainSampleSliceDelete, context.mainSampleSliceMenu);
         if (context.mainSampleModeMenu) {
             for (int item = 0; item < uiLayout::kAutoChopModeCount; ++item)
                 if (uiLayout::autoChopModeItem(item).contains(point))

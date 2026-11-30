@@ -39,4 +39,4 @@ Note-off during the delay goes to the envelope as usual (an attack at level 0 en
 
 ## UI
 
-Index 7 of the mixer knobs. Pad `mixerKnob(7)` {634, 590, 80, 72}, right of HIGHPASS; `padVintage` moved to {722, 604, 124, 34}. Global `globalMixerKnob(7)` {1142, 584, 68, 66}, value label 14 high; `globalVintage` narrowed to {994, 600, 140, 32}; global TUNE/LP/HP row, GSP and SLOPE moved up 8. Pad edits use the coalescing pad mixer path (reset = one undo step); global uses `MixerInteractionHost::setGlobalEntropy`. Double/middle-click reset to 0, value labels take typed percentages.
+Index 7 of the mixer knobs. Pad `mixerKnob(7)` {634, 590, 80, 72}, right of HIGHPASS; `padVintage` moved to {722, 604, 124, 34}. Global `globalMixerKnob(7)` {1162, 486, 54, 72}, fourth in the TUNE/LP/HP row (x 994/1050/1106/1162, 54 wide); `globalVintage` {994, 600, 222, 32}; global GSP {998, 561, 46, 22}, SLOPE {1055, 561, 100, 22}. Pad edits use the coalescing pad mixer path (reset = one undo step); global uses `MixerInteractionHost::setGlobalEntropy`. Double/middle-click reset to 0, value labels take typed percentages.

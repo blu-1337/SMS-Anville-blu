@@ -207,10 +207,10 @@ inline constexpr sms::ui::Rect padOutput{800.0f, 112.0f, 120.0f, 28.0f};
 inline constexpr sms::ui::Rect padLoop{879.0f, 646.0f, 42.0f, 34.0f};
 inline constexpr sms::ui::Rect padChoke{664.0f, 112.0f, 120.0f, 28.0f};
 // GSP pitch mode toggles. Header: left of the detection ON/OFF button, the detection/TUNE target
-// pad's own flag. GLOBAL MIXER: under its TUNE knob, left of SLOPE (x 1089), the global flag.
+// pad's own flag. GLOBAL MIXER: under its TUNE knob, left of SLOPE (x 1055), the global flag.
 // Sample Editor: under the pad TUNE knob, left of SLOPE (x 495), the pad's own flag.
 inline constexpr sms::ui::Rect topGsp{510.0f, 25.0f, 46.0f, 32.0f};
-inline constexpr sms::ui::Rect globalMixerGsp{1000.0f, 561.0f, 56.0f, 22.0f};
+inline constexpr sms::ui::Rect globalMixerGsp{998.0f, 561.0f, 46.0f, 22.0f};
 inline constexpr sms::ui::Rect padGsp{388.0f, 664.0f, 56.0f, 24.0f};
 // Drop-down lists under the CHOKE (kind 1: Off, 1-8) and OUT (kind 2: Main, 1-16) chips.
 inline constexpr float dropdownCellWidth = 56.0f;
@@ -296,12 +296,11 @@ inline constexpr sms::ui::Rect mainRedo{802.0f, 138.0f, 106.0f, 28.0f};
     switch (index) {
     case 1: return {1068.0f, 408.0f, 68.0f, 72.0f}; // Pan
     case 6: return {1142.0f, 408.0f, 68.0f, 72.0f}; // Dirty
-    case 2: return {994.0f, 486.0f, 68.0f, 72.0f}; // Tune
-    case 3: return {1068.0f, 486.0f, 68.0f, 72.0f}; // Lowpass
-    case 4: return {1142.0f, 486.0f, 68.0f, 72.0f}; // Highpass
-    case 5: return {1089.0f, 561.0f, 100.0f, 22.0f}; // Slope cycle button under LP/HP
-    // ENTROPY: right of the narrowed VINTAGE button, between SLOPE and MONITOR (y 651).
-    case 7: return {1142.0f, 584.0f, 68.0f, 66.0f};
+    case 2: return {994.0f, 486.0f, 54.0f, 72.0f}; // Tune
+    case 3: return {1050.0f, 486.0f, 54.0f, 72.0f}; // Lowpass
+    case 4: return {1106.0f, 486.0f, 54.0f, 72.0f}; // Highpass
+    case 5: return {1055.0f, 561.0f, 100.0f, 22.0f}; // Slope cycle button under LP/HP
+    case 7: return {1162.0f, 486.0f, 54.0f, 72.0f}; // ENTROPY, fourth in the TUNE/LP/HP row
     default: return {};
     }
 }
@@ -309,7 +308,7 @@ inline constexpr sms::ui::Rect mainRedo{802.0f, 138.0f, 106.0f, 28.0f};
 [[nodiscard]] constexpr sms::ui::Rect globalMixerValueLabel(const int index) noexcept
 {
     const auto knob = globalMixerKnob(index);
-    return {knob.x, knob.y + 52.0f, knob.width, index == 7 ? 14.0f : 18.0f};
+    return {knob.x, knob.y + 52.0f, knob.width, 18.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect chopPadButton(const int index) noexcept

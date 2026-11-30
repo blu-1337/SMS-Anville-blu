@@ -14,7 +14,7 @@ namespace midichopper::ui {
 
 namespace layout {
 
-inline constexpr sms::ui::Rect globalVintage{994.0f, 600.0f, 140.0f, 32.0f};
+inline constexpr sms::ui::Rect globalVintage{994.0f, 600.0f, 222.0f, 32.0f};
 inline constexpr sms::ui::Rect padVintage{722.0f, 604.0f, 124.0f, 34.0f};
 inline constexpr sms::ui::Rect vintagePanel{300.0f, 236.0f, 520.0f, 250.0f};
 inline constexpr sms::ui::Rect vintageClose{784.0f, 244.0f, 28.0f, 24.0f};

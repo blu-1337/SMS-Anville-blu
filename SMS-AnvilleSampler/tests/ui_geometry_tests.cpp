@@ -633,8 +633,9 @@ void interactionTargets()
           layout::globalMixerKnob(6).x + layout::globalMixerKnob(6).width <=
               layout::sidePanel.x + layout::sidePanel.width &&
           layout::globalMixerKnob(2).x == 994.0f &&
-          layout::globalMixerKnob(3).x == 1068.0f &&
-          layout::globalMixerKnob(4).x == 1142.0f,
+          layout::globalMixerKnob(3).x == 1050.0f &&
+          layout::globalMixerKnob(4).x == 1106.0f &&
+          layout::globalMixerKnob(7).x == 1162.0f,
           "global mixer top row is Reverse, Pan, Dirty while the bottom row stays fixed");
     context.armed = true;
     check(!interaction::isTarget(interaction::interactiveTargetAt(
@@ -651,8 +652,8 @@ void interactionTargets()
                layout::globalMixerKnob(4).width) * 0.5f &&
           globalSlope.y + globalSlope.height <= layout::sidePanel.y + layout::sidePanel.height,
           "global controls use two rows with the slope button centred under LP/HP");
-    // {1000, 569, 56, 22} under global TUNE stays free for a later GSP toggle.
-    check(globalSlope.x >= 1056.0f, "global slope button leaves room under TUNE");
+    check(globalSlope.x >= layout::globalMixerGsp.x + layout::globalMixerGsp.width,
+          "global slope button leaves room for GSP under TUNE");
     check(!interaction::isTarget(
               interaction::interactiveTargetAt(center(layout::fixedLength), context),
               interaction::InteractiveType::fixedLength),
@@ -3039,7 +3040,7 @@ void gspGeometry()
           "header GSP sits between the logo glow and the detection ON/OFF button");
     const auto global = layout::globalMixerGsp;
     const auto tune = layout::globalMixerKnob(2);
-    check(global.x == 1000.0f && global.y == 561.0f && global.width == 56.0f && global.height == 22.0f &&
+    check(global.x == 998.0f && global.y == 561.0f && global.width == 46.0f && global.height == 22.0f &&
           global.x >= tune.x && global.x + global.width <= tune.x + tune.width &&
           within(global, layout::sidePanel) && apart(global, layout::monitor) &&
           apart(global, layout::globalMixerValueLabel(2)),
@@ -3058,8 +3059,8 @@ void gspGeometry()
         check(apart(pad, layout::mixerKnob(knob)), "Sample Editor GSP clears every mixer control");
 }
 
-// ENTROPY knobs: the pad one right of HIGHPASS, the global one right of the narrowed VINTAGE
-// button; neither overlaps any neighbour, and both value labels sit inside their panels.
+// ENTROPY knobs: each is the fourth knob of its TUNE/LOWPASS/HIGHPASS row, evenly spaced;
+// neither overlaps any neighbour, and both value labels sit inside their panels.
 template<class Apart, class Within>
 void entropyKnobGeometry(const Apart& apart, const Within& within)
 {
@@ -3078,6 +3079,15 @@ void entropyKnobGeometry(const Apart& apart, const Within& within)
     for (int knob = 0; knob < 7; ++knob)
         check(apart(pad, layout::mixerKnob(knob)) && apart(padLabel, layout::mixerValueLabel(knob)),
               "pad ENTROPY clears every other pad mixer control");
+    const int row[]{2, 3, 4, 7};
+    for (int i = 1; i < 4; ++i) {
+        const auto a = layout::mixerKnob(row[i - 1]), b = layout::mixerKnob(row[i]);
+        const auto c = layout::globalMixerKnob(row[i - 1]), d = layout::globalMixerKnob(row[i]);
+        check(a.y == b.y && a.width == b.width && b.x - (a.x + a.width) == 6.0f,
+              "pad TUNE/LP/HP/ENTROPY are one evenly spaced row");
+        check(c.y == d.y && c.width == d.width && d.x - (c.x + c.width) == 2.0f,
+              "global TUNE/LP/HP/ENTROPY are one evenly spaced row");
+    }
     const auto global = layout::globalMixerKnob(7);
     const auto globalLabel = layout::globalMixerValueLabel(7);
     check(within(global, layout::sidePanel) && within(globalLabel, layout::sidePanel) &&
@@ -3106,7 +3116,7 @@ void vintageGeometryAndMapping()
                inner.y + inner.height <= outer.y + outer.height;
     };
     const auto global = layout::globalVintage;
-    check(global.x == 994.0f && global.y == 600.0f && global.width == 140.0f && global.height == 32.0f &&
+    check(global.x == 994.0f && global.y == 600.0f && global.width == 222.0f && global.height == 32.0f &&
           within(global, layout::sidePanel) && apart(global, layout::globalMixerGsp) &&
           apart(global, layout::monitor), "global vintage button sits in its slot");
     for (int knob = 1; knob < 8; ++knob)

@@ -98,6 +98,7 @@ public:
           mainSampleWorkflows_(sampler_, controlDispatcher_, *this, padWorkflows_.mutationMutex()),
           padAnalysis_(sampler_, padWorkflows_.mutationMutex(), *this)
     {
+        sampler_.setGlobalEntropy(sms::dsp::kEntropyDefaultGlobal);
         mainSampleWorkflows_.setHostBpm(&hostBpm_);
         mainSampleWorkflows_.setArrangeHook([this](const std::vector<midichopper::plugin::ArrangeMove>& moves,
                                             const std::vector<std::uint32_t>& vacated) {
@@ -538,6 +539,12 @@ protected:
                 mainSampleWorkflows_.restorePad(pad, nullptr);
                 return;
             }
+            // PCM16 audio (base64 "SSP1", version 1) predates pad mixers and ENTROPY: load at 0.
+            if (std::strncmp(value, "U1NQMQEA", 8U) == 0) {
+                const std::lock_guard lock(globalVintageMutex_);
+                sampler_.setGlobalEntropy(0.0f);
+                publishUiState(kGlobalEntropyKey, "0");
+            }
             midichopper::plugin::DecodedPadState decoded;
             if (midichopper::plugin::decodePadState(value, decoded))
                 mainSampleWorkflows_.restorePad(pad, &decoded.pad);
@@ -546,6 +553,14 @@ protected:
         for (std::uint32_t pad = 0; pad < midichopper::kPadCount; ++pad) {
             if (std::strcmp(key, kPadMixerStateKeys[pad].c_str()) != 0)
                 continue;
+            // A pad mixer older than MX10 only comes from a project saved before ENTROPY, which
+            // has no global_entropy key: it must not pick up the new-instance default.
+            if (value != nullptr && std::strncmp(value, "MX", 2U) == 0 &&
+                std::strncmp(value, "MX10;", 5U) != 0) {
+                const std::lock_guard lock(globalVintageMutex_);
+                sampler_.setGlobalEntropy(0.0f);
+                publishUiState(kGlobalEntropyKey, "0");
+            }
             midichopper::plugin::PadQuickEditDelta quick;
             if (midichopper::plugin::isPadQuickEdit(value)) {
                 // Main-view drag gesture: a gain/pan delta on the live settings, one undo step.

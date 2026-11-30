@@ -418,7 +418,7 @@ void initPluginState(const uint32_t index, DISTRHO::State& state,
     } else if (index == kGlobalEntropyState) {
         state.key = kGlobalEntropyKey;
         state.label = "Global Entropy";
-        state.defaultValue = "0";
+        state.defaultValue = "0.25"; // kEntropyDefaultGlobal
         state.hints = 0; // Private durable DPF state, never a host parameter.
     } else if (index >= kGlobalControlStateOffset) {
         const auto control = index - kGlobalControlStateOffset;

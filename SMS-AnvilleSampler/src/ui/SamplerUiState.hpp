@@ -34,7 +34,7 @@ struct SamplerUiState {
     float globalDirty = 0.0f;
     bool globalReverse = false;
     bool globalGsp = false; // durable global GSP flag (state key global_gsp)
-    float globalEntropy = 0.0f; // durable global ENTROPY 0..1 (state key global_entropy)
+    float globalEntropy = 0.25f; // durable global ENTROPY 0..1 (state key global_entropy)
     sms::dsp::VintageSettings globalVintage{}; // durable (state key global_vintage)
     int vintagePopup = -1; // -1 closed, 0-63 pad, 64 global
     int maxVoices = static_cast<int>(plugin::parameterRanges::maxVoices.defaultValue);

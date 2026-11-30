@@ -1,4 +1,5 @@
 #include "MixerInteractionController.hpp"
+#include "DSP/Entropy.hpp"
 #include "../plugin/StateKeys.hpp"
 
 #include <algorithm>
@@ -224,7 +225,7 @@ bool MixerInteractionController::resetControl(const MixerInteractionContext& con
         case 4: fHost.setMixerParameter(kParameterGlobalHighpass, rawGlobalValue(kParameterGlobalHighpass, 0.0f, settings(kParameterGlobalHighpass))); break;
         case 5: fHost.setMixerParameter(kParameterGlobalFilterSlope, 1.0f); break;
         case 6: fHost.setMixerParameter(kParameterGlobalDirty, 0.0f); break;
-        case 7: fHost.setGlobalEntropy(0.0f); break;
+        case 7: fHost.setGlobalEntropy(sms::dsp::kEntropyDefaultGlobal); break;
         default: return false;
         }
         fHost.repaintMixer();

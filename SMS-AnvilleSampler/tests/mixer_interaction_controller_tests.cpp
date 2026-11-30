@@ -453,11 +453,11 @@ void entropyKnobs()
     f.mixer.globalMixerPress(f.context, global, point, KnobAdjustment::normal, Clock::time_point{} + 7100ms);
     f.mixer.releaseKnob(f.context);
     check(f.host.effects.size() == 1U && f.host.effects[0].kind == "entropy" &&
-              f.context.globalEntropy == 0.0f, "double click resets global ENTROPY with one write");
+              f.context.globalEntropy == 0.25f, "double click resets global ENTROPY with one write");
     f.context.globalEntropy = 0.7f;
     f.host.effects.clear();
     check(f.mixer.resetControl(f.context, global) && f.host.effects.size() == 1U &&
-              f.context.globalEntropy == 0.0f, "middle click resets global ENTROPY");
+              f.context.globalEntropy == 0.25f, "middle click resets global ENTROPY");
     f.mixer.beginEntry(f.context, target(InteractiveType::globalMixerValueLabel, 7));
     f.text("40");
     check(f.mixer.commitEntry(f.context) && near(f.context.globalEntropy, 0.4f),

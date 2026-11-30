@@ -74,6 +74,7 @@ SavedState captureAndSave()
 {
     PluginExporter plugin(nullptr, nullptr, nullptr, nullptr);
     plugin.setParameterValue(kParameterInputMonitor, 0.0f);
+    plugin.setState(kGlobalEntropyKey, "0"); // comparisons need playback without ENTROPY
     plugin.setParameterValue(kParameterMode, 1.0f);
     Audio input{};
     constexpr float samples[]{1.5f, -2.25f, 1.0e-8f, -1.0e-8f, 0.1f, -0.3f, 0.0f, -0.0f};
@@ -123,6 +124,7 @@ void restoreAndCompare(const SavedState& saved, const bool active)
 {
     PluginExporter plugin(nullptr, nullptr, nullptr, nullptr);
     plugin.setParameterValue(kParameterInputMonitor, 0.0f);
+    plugin.setState(kGlobalEntropyKey, "0"); // comparisons need playback without ENTROPY
     if (active) plugin.activate(); // An active host can suspend callbacks while restoring.
     for (std::size_t i = 0U; i < kKeys.size(); ++i)
         plugin.setState(kKeys[i], saved.values[i].c_str());
@@ -354,15 +356,18 @@ void globalGspState()
     check(plugin.getStateValue(kGlobalGspKey) == "0", "an empty global GSP (older project) restores Off");
 }
 
-// global_entropy is appended last, durable (hints 0), defaults 0; empty or garbage restores 0.
+// global_entropy is appended last, durable (hints 0), defaults 25%; empty or garbage restores 0.
 void globalEntropyState()
 {
     PluginExporter plugin(nullptr, nullptr, nullptr, nullptr);
     const auto count = plugin.getStateCount();
     check(plugin.getStateKey(count - 1U) == kGlobalEntropyKey && plugin.getStateHints(count - 1U) == 0U &&
-          plugin.getStateDefaultValue(count - 1U) == "0" &&
-          plugin.getStateValue(kGlobalEntropyKey) == "0",
-          "global ENTROPY key is appended last, durable and 0 by default");
+          plugin.getStateDefaultValue(count - 1U) == "0.25" &&
+          plugin.getStateValue(kGlobalEntropyKey) == "0.25",
+          "global ENTROPY key is appended last, durable and 25% by default");
+    // A pre-ENTROPY project restores older pad mixers and no global key: it loads at 0.
+    plugin.setState(kPadMixerStateKeys[0].c_str(), "MX3;0;0;0;0;0;1;0;0");
+    check(plugin.getStateValue(kGlobalEntropyKey) == "0", "a project older than ENTROPY loads 0");
     plugin.setState(kGlobalEntropyKey, "0.25");
     check(plugin.getStateValue(kGlobalEntropyKey) == "0.25", "global ENTROPY saves what was restored");
     plugin.setState(kGlobalEntropyKey, "7");

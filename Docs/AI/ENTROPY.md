@@ -35,8 +35,8 @@ Note-off during the delay goes to the envelope as usual (an attack at level 0 en
 ## State
 
 - Pad: `SampleMixerSettings::entropy`, mixer codec **MX10** = MX9 + amount (MX1-MX9 decode 0), engine atomic `mixerEntropy`; moves with the other mixer fields (copy, swap, arrange, undo); QE1/TN1/GS1/RS1 edit live settings and keep it.
-- Global: key `global_entropy` (last state, hints 0, `%.9g`; empty or garbage = 0), `SamplerEngine::setGlobalEntropy`. Not a host parameter, not undoable.
+- Global: key `global_entropy` (last state, hints 0, `%.9g`; empty or garbage = 0), `SamplerEngine::setGlobalEntropy`. A new instance starts at 25 % (`kEntropyDefaultGlobal`, set by the plugin; the engine itself starts at 0); pads start at 0. Restoring a pad mixer older than MX10 (a pre-ENTROPY project, which lacks the key) sets 0. Not a host parameter, not undoable.
 
 ## UI
 
-Index 7 of the mixer knobs. Pad `mixerKnob(7)` {634, 590, 80, 72}, right of HIGHPASS; `padVintage` moved to {722, 604, 124, 34}. Global `globalMixerKnob(7)` {1162, 486, 54, 72}, fourth in the TUNE/LP/HP row (x 994/1050/1106/1162, 54 wide); `globalVintage` {994, 600, 222, 32}; global GSP {998, 561, 46, 22}, SLOPE {1055, 561, 100, 22}. Pad edits use the coalescing pad mixer path (reset = one undo step); global uses `MixerInteractionHost::setGlobalEntropy`. Double/middle-click reset to 0, value labels take typed percentages.
+Index 7 of the mixer knobs. Pad `mixerKnob(7)` {634, 590, 80, 72}, right of HIGHPASS; `padVintage` moved to {722, 604, 124, 34}. Global `globalMixerKnob(7)` {1162, 486, 54, 72}, fourth in the TUNE/LP/HP row (x 994/1050/1106/1162, 54 wide); `globalVintage` {994, 600, 222, 32}; global GSP {998, 561, 46, 22}, SLOPE {1055, 561, 100, 22}. Pad edits use the coalescing pad mixer path (reset = one undo step); global uses `MixerInteractionHost::setGlobalEntropy`. Double/middle-click reset to 25 % (global) or 0 (pad), value labels take typed percentages.

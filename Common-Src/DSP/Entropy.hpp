@@ -19,6 +19,8 @@ inline constexpr float kEntropyPan = 0.03f;         // +-pan
 inline constexpr float kEntropyWowCents = 0.3f;     // wow depth (only on resampled reads)
 inline constexpr float kEntropyNoise = 1.0e-4f;     // -80 dBFS peak noise floor
 inline constexpr std::uint32_t kEntropyControlFrames = 32U;
+// A new instance starts here (pads start at 0); projects without ENTROPY load 0.
+inline constexpr float kEntropyDefaultGlobal = 0.25f;
 
 [[nodiscard]] inline float entropyAmount(const float pad, const float global) noexcept
 {

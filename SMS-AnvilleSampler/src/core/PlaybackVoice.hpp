@@ -115,12 +115,13 @@ private:
     float readTarget_ = 0.0f;
     float readStep_ = 1.0f / 480.0f;
     // GSP pitch mode (global OR pad), or the pad's drum vintage model, replaces the interpolating read; computed from the
-    // position alone (Common-Src/DSP/GspPitch.hpp). gspBlend_ fades a live toggle over 10 ms.
-    void configureGsp(const Parameters& parameters, double tuneRatio, bool fresh) noexcept;
+    // position and a fixed-rate DAC clock (Common-Src/DSP/GspPitch.hpp). gspBlend_ fades a live toggle over 10 ms.
+    void configureGsp(const Parameters& parameters, bool fresh) noexcept;
     float gspBlend_ = 0.0f;  // 0 = normal read, 1 = GSP read
     float gspTarget_ = 0.0f;
     bool gspQuantize_ = false; // GSP flag on; the drum model alone quantises by its own Bits
-    double gspRatio_ = 1.0;
+    sms::dsp::GspDac gspDac_;
+    double hostRate_ = 48000.0;
     double gspSourceRate_ = 48000.0;
     // ENTROPY (Common-Src/DSP/Entropy.hpp): drawn once per note-on from a SplitMix64 seeded by
     // the voice order; nothing is drawn or applied at amount 0 (bit-identical output).

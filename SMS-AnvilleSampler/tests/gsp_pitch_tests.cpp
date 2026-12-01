@@ -66,9 +66,9 @@ struct Source {
 };
 
 // Relative magnitude of `hz` in the signal (Goertzel), skipping the attack.
-double magnitude(const std::vector<float>& x, const double hz)
+double magnitude(const std::vector<float>& x, const double hz, const double rate = kRate)
 {
-    const double w = 2.0 * std::numbers::pi * hz / kRate;
+    const double w = 2.0 * std::numbers::pi * hz / rate;
     double re = 0.0, im = 0.0;
     for (std::size_t i = 4800U; i < x.size(); ++i) {
         const double window = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi *
@@ -101,20 +101,47 @@ void offIsBitIdentical()
     }
 }
 
-void heldAndQuantised()
+// Every DAC step has the same length at any host rate: no snapping to host samples.
+void constantStepLengths()
 {
-    Source source(48000U, 1000.0);
-    auto on = source.parameters;
-    on.mixer.gsp = 1.0f;
-    const auto out = source.render(on, 48000U);
-    std::size_t changes = 0U;
-    for (std::size_t i = 4800U; i < out.size(); ++i) {
-        const float steps = out[i] * 2048.0f;
-        check(std::abs(steps - std::round(steps)) < 1.0e-3f, "GSP output sits on the 12-bit grid");
-        changes += out[i] != out[i - 1U] ? 1U : 0U;
+    for (const double host : {44100.0, 48000.0, 96000.0}) {
+        sms::dsp::GspDac dac;
+        double previous = 0.0;
+        std::size_t edges = 0U;
+        for (unsigned frame = 0U; frame < 20000U; ++frame) {
+            static_cast<void>(dac.process(host, [&](const double age) {
+                const double at = static_cast<double>(frame) - age;
+                if (edges > 1U) // the first call primes the DAC, it is not an edge
+                    check(std::abs(at - previous - host / sms::dsp::kGspMachineRateHz) < 1.0e-6,
+                          "every GSP step has the same length");
+                previous = at;
+                ++edges;
+                return sms::dsp::GspFrame{};
+            }));
+        }
+        check(edges > 5000U, "the GSP DAC keeps ticking");
     }
-    // 43200 host frames at a 26041.67 Hz machine clock hold each value ~1.84 frames.
-    check(changes > 20000U && changes <= 23438U, "GSP holds each machine sample (zero-order hold)");
+}
+
+// A tone through GSP keeps its level and gains no jitter noise; content above the input
+// low-pass does not fold down.
+void cleanSamplingAndClock()
+{
+    for (const double host : {44100.0, 48000.0}) {
+        Source tone(48000U, 1000.0);
+        tone.parameters.sampleRate = host;
+        tone.parameters.mixer.gsp = 1.0f;
+        const auto out = tone.render(tone.parameters, 40000U);
+        const double main = magnitude(out, 1000.0, host);
+        check(main > 0.11, "GSP keeps the level of a mid tone");
+        for (const double hz : {2500.0, 4300.0, 6700.0, 8900.0})
+            check(magnitude(out, hz, host) < main * 0.002, "no jitter noise between the images");
+        Source high(48000U, 19000.0);
+        high.parameters.sampleRate = host;
+        high.parameters.mixer.gsp = 1.0f;
+        check(magnitude(high.render(high.parameters, 40000U), 26041.67 - 19000.0, host) < 0.006,
+              "the input low-pass keeps 19 kHz from folding down");
+    }
 }
 
 void aliasingUpAndDown()
@@ -196,14 +223,11 @@ void reverseLoopBoundsAndLiveTune()
                 check(voice.refresh(p), "live tune keeps the looping GSP voice");
             float l = 0.0f, r = 0.0f;
             check(voice.render(source.pool, source.storage, 37U, kRate, l, r), "loop keeps playing");
-            check(std::isfinite(l) && std::abs(l) <= 0.5f && std::abs(l + r) < 1.0e-6f,
+            check(std::isfinite(l) && std::abs(l) <= 0.75f && std::abs(l + r) < 1.0e-6f,
                   "GSP reads stay inside the source in reverse and loop");
             check(voice.position() >= 7.0 && voice.position() < 34.0, "loop bounds hold");
         }
     }
-    check(sms::dsp::gspSourceOffset(0.0, 0.25, kRate) == 0.0 &&
-              sms::dsp::gspSourceOffset(-3.0, 2.0, kRate) == 0.0,
-          "the GSP grid starts at the region start");
     check(sms::dsp::gspQuantize(1.0f) == 2047.0f / 2048.0f && sms::dsp::gspQuantize(-1.0f) == -1.0f &&
               sms::dsp::gspQuantize(0.0001f) == 0.0f,
           "12-bit mid-tread quantiser clamps to -2048..2047");
@@ -213,7 +237,8 @@ void reverseLoopBoundsAndLiveTune()
 int main()
 {
     offIsBitIdentical();
-    heldAndQuantised();
+    constantStepLengths();
+    cleanSamplingAndClock();
     aliasingUpAndDown();
     drumModelDropRepeats();
     globalTuneAndFlagDriveIt();

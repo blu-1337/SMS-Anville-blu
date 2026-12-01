@@ -97,7 +97,7 @@ void PlaybackVoice::start(const Parameters& parameters, const std::uint8_t veloc
     envelope_.configure(sampleRate, playback);
     envelope_.noteOn();
     configureVintage(mixer.vintage, sampleRate, fresh);
-    configureGsp(parameters, tuneRatio, true);
+    configureGsp(parameters, true);
     vintage_.trigger();
     playing_ = true;
     order_ = order;
@@ -157,7 +157,7 @@ bool PlaybackVoice::refresh(const Parameters& parameters) noexcept {
         playback.releaseSeconds = std::min(playback.releaseSeconds, regionSeconds * 0.5f);
     envelope_.updateSettings(playback);
     configureVintage(mixer.vintage, sampleRate, false);
-    configureGsp(parameters, tuneRatio, false);
+    configureGsp(parameters, false);
 
     const double remainingOutputFrames =
         (static_cast<double>(endFrame_) - position_) / step_;
@@ -205,11 +205,11 @@ void PlaybackVoice::configureVintage(const sms::dsp::VintageSettings& settings,
         readBlend_ = readTarget_;
 }
 
-void PlaybackVoice::configureGsp(const Parameters& parameters, const double tuneRatio,
-                                 const bool fresh) noexcept {
-    // Both the pad TUNE and the global TUNE (gated by GLOBAL MIXER, as for the normal read)
-    // drive the drop/repeat ratio. A live ratio change moves the read by at most one step.
-    gspRatio_ = tuneRatio;
+void PlaybackVoice::configureGsp(const Parameters& parameters, const bool fresh) noexcept {
+    // The drop/repeat ratio is the playback position's own speed, so both TUNE knobs drive it.
+    hostRate_ = parameters.sampleRate > 1.0 ? parameters.sampleRate : 48000.0;
+    if (fresh)
+        gspDac_.reset();
     gspSourceRate_ = parameters.sourceSampleRate > 1.0 ? parameters.sourceSampleRate
                                                        : parameters.sampleRate;
     const bool flag = parameters.mixer.gsp >= 0.5f || parameters.global.gsp;
@@ -374,16 +374,34 @@ bool PlaybackVoice::render(const SampleStoragePool& pool,
         }
     }
     if (gspRead) {
-        // Elapsed playback from the region start, in source frames; reverse is already
-        // folded into the playback coordinates, and each loop pass restarts the grid.
-        const double offset = sms::dsp::gspSourceOffset(
-            pos - static_cast<double>(startFrame_), gspRatio_, gspSourceRate_);
-        const auto index = static_cast<std::uint32_t>(std::min(
-            static_cast<double>(startFrame_) + offset, static_cast<double>(n - 1U)));
+        // Positions are in playback coordinates (reverse is already folded in) and the stored
+        // sample grid starts at the region start, afresh on every loop pass.
         SampleStoragePool::StereoReader reader{pool, storage};
-        const auto held = reader(sourceFrame(index));
-        float gspL = gspQuantize_ ? sms::dsp::gspQuantize(held[0]) : held[0];
-        float gspR = gspQuantize_ ? sms::dsp::gspQuantize(held[1]) : held[1];
+        const auto first = static_cast<long long>(startFrame_);
+        const auto length = static_cast<long long>(n) - first;
+        const auto read = [&](long long index) noexcept {
+            if (looping && length > 0) // the input filter sees the loop as continuous
+                index = first + ((index - first) % length + length) % length;
+            else
+                index = std::clamp(index, first, static_cast<long long>(n) - 1);
+            const auto stereo = reader(sourceFrame(static_cast<std::uint32_t>(index)));
+            return sms::dsp::GspFrame{stereo[0], stereo[1]};
+        };
+        const double perMachine = gspSourceRate_ / sms::dsp::kGspMachineRateHz;
+        const auto held = gspDac_.process(hostRate_, [&](const double age) noexcept {
+            double elapsed = pos - static_cast<double>(first) - age * step;
+            if (elapsed < 0.0)
+                elapsed = looping ? elapsed + static_cast<double>(length) : 0.0;
+            // Drop/repeat: the last stored sample at or before the playback position.
+            const double stored = std::floor(std::max(elapsed, 0.0) / perMachine + 1.0e-6);
+            auto frame = sms::dsp::gspSample(static_cast<double>(first) + stored * perMachine,
+                                             gspSourceRate_, read);
+            if (gspQuantize_)
+                frame = {sms::dsp::gspQuantize(frame.left), sms::dsp::gspQuantize(frame.right)};
+            return frame;
+        });
+        float gspL = held.left;
+        float gspR = held.right;
         if (dirty_)
             gspL = gspR = sms::dsp::dirtyMono(gspL, gspR); // DIRTY keeps its mono fold
         if (!normalRead) {
@@ -396,6 +414,8 @@ bool PlaybackVoice::render(const SampleStoragePool& pool,
         if (gspBlend_ != gspTarget_)
             gspBlend_ = gspTarget_ > gspBlend_ ? std::min(gspBlend_ + readStep_, 1.0f)
                                                : std::max(gspBlend_ - readStep_, 0.0f);
+    } else {
+        gspDac_.reset();
     }
     vintage_.process(sampleL, sampleR); // first on the pad; exact bypass when Off
     padFilters_.process(sampleL, sampleR);

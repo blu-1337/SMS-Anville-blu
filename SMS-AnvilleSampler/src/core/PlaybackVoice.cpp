@@ -212,7 +212,14 @@ void PlaybackVoice::configureGsp(const Parameters& parameters, const double tune
     gspRatio_ = tuneRatio;
     gspSourceRate_ = parameters.sourceSampleRate > 1.0 ? parameters.sourceSampleRate
                                                        : parameters.sampleRate;
-    gspTarget_ = parameters.mixer.gsp >= 0.5f || parameters.global.gsp ? 1.0f : 0.0f;
+    const bool flag = parameters.mixer.gsp >= 0.5f || parameters.global.gsp;
+    const auto& vintage = parameters.mixer.vintage;
+    const bool drum = sms::dsp::vintageAudible(vintage) &&
+        sms::dsp::vintageModel(vintage) == sms::dsp::VintageModel::drum12;
+    gspTarget_ = flag || drum ? 1.0f : 0.0f;
+    // Keep the last quantiser choice while the read fades out, so switching off does not step.
+    if (gspTarget_ > 0.0f || fresh)
+        gspQuantize_ = flag;
     if (fresh)
         gspBlend_ = gspTarget_;
 }
@@ -375,8 +382,8 @@ bool PlaybackVoice::render(const SampleStoragePool& pool,
             static_cast<double>(startFrame_) + offset, static_cast<double>(n - 1U)));
         SampleStoragePool::StereoReader reader{pool, storage};
         const auto held = reader(sourceFrame(index));
-        float gspL = sms::dsp::gspQuantize(held[0]);
-        float gspR = sms::dsp::gspQuantize(held[1]);
+        float gspL = gspQuantize_ ? sms::dsp::gspQuantize(held[0]) : held[0];
+        float gspR = gspQuantize_ ? sms::dsp::gspQuantize(held[1]) : held[1];
         if (dirty_)
             gspL = gspR = sms::dsp::dirtyMono(gspL, gspR); // DIRTY keeps its mono fold
         if (!normalRead) {

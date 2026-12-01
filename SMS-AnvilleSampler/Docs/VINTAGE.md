@@ -14,8 +14,12 @@ Two 12-bit sampler colours for single pads or the whole mix.
   moves on each hit), **Dark**, **Mid**, **Open**, **Bright**, **Raw** (no filter).
 - **GS950 Unit**: rack-sampler colour with a steep filter and **Resonance**.
 
-Choosing a model resets **Rate** to its default. The GSP1200 Sampler model is
-separate from the **GSP** button, which is a pitch mode.
+Choosing a model resets **Rate** to its default.
+
+On a pad, GSP1200 Sampler also repitches like the machine: samples are dropped or
+repeated at 26.04 kHz, with no smoothing. **Raw** is the crunchiest voicing. The
+global GSP1200 Sampler only colours the mix, so use the **GSP** button to get
+that pitch behaviour on every pad.
 
 ## Knobs
 

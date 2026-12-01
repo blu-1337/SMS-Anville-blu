@@ -1,5 +1,6 @@
 #include "../src/core/PlaybackVoice.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -134,6 +135,30 @@ void aliasingUpAndDown()
     }
 }
 
+// The drum vintage model pitches by drop/repeat like the machine; the rack model keeps linear.
+void drumModelDropRepeats()
+{
+    Source source(48000U, 3000.0);
+    auto drum = source.parameters;
+    drum.mixer.tuneSemitones = -5.0f;
+    drum.mixer.vintage.model = 1.0f;
+    drum.mixer.vintage.voicing = 5.0f; // Raw: no output filter
+    auto both = drum;
+    both.mixer.gsp = 1.0f;
+    const auto alone = source.render(drum, 12000U);
+    const auto withFlag = source.render(both, 12000U);
+    double worst = 0.0;
+    for (std::size_t i = 4800U; i < alone.size(); ++i)
+        worst = std::max(worst, std::abs(static_cast<double>(alone[i]) - withFlag[i]));
+    check(worst < 2.0 / 2048.0, "the drum model reads like GSP without pressing GSP");
+    auto rack = drum;
+    rack.mixer.vintage.model = 2.0f;
+    auto rackGsp = rack;
+    rackGsp.mixer.gsp = 1.0f;
+    check(source.render(rack, 12000U) != source.render(rackGsp, 12000U),
+          "the rack model keeps its linear read");
+}
+
 void globalTuneAndFlagDriveIt()
 {
     Source source(48000U, 3000.0);
@@ -190,6 +215,7 @@ int main()
     offIsBitIdentical();
     heldAndQuantised();
     aliasingUpAndDown();
+    drumModelDropRepeats();
     globalTuneAndFlagDriveIt();
     reverseLoopBoundsAndLiveTune();
     std::cout << "GSP pitch tests passed\n";

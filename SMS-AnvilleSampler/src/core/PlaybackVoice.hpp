@@ -104,8 +104,8 @@ private:
     sms::dsp::ColorFilters padFilters_;
     sms::dsp::ColorFilters globalFilters_;
     sms::dsp::AdsrEnvelope envelope_;
-    // Pad vintage FX, first on the pad. While it is on, the read is a 2-tap
-    // linear read (pitched playback keeps its aliasing); readBlend_ crossfades
+    // Pad vintage FX, first on the pad. While the rack model is on, the read is a 2-tap
+    // linear read (pitched playback keeps its aliasing; the drum model drop/repeats, below); readBlend_ crossfades
     // the sinc and linear reads over 10 ms so a live model change does not click.
     void configureVintage(const sms::dsp::VintageSettings& settings, double sampleRate,
                           bool fresh) noexcept;
@@ -114,11 +114,12 @@ private:
     float readBlend_ = 0.0f;  // 0 = sinc read, 1 = linear read
     float readTarget_ = 0.0f;
     float readStep_ = 1.0f / 480.0f;
-    // GSP pitch mode (global OR pad) replaces the interpolating read; computed from the
+    // GSP pitch mode (global OR pad), or the pad's drum vintage model, replaces the interpolating read; computed from the
     // position alone (Common-Src/DSP/GspPitch.hpp). gspBlend_ fades a live toggle over 10 ms.
     void configureGsp(const Parameters& parameters, double tuneRatio, bool fresh) noexcept;
     float gspBlend_ = 0.0f;  // 0 = normal read, 1 = GSP read
     float gspTarget_ = 0.0f;
+    bool gspQuantize_ = false; // GSP flag on; the drum model alone quantises by its own Bits
     double gspRatio_ = 1.0;
     double gspSourceRate_ = 48000.0;
     // ENTROPY (Common-Src/DSP/Entropy.hpp): drawn once per note-on from a SplitMix64 seeded by

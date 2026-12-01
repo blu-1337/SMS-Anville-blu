@@ -1,6 +1,6 @@
 # Vintage FX (DSP and state 1.2.91, UI 1.2.94)
 
-Two 12-bit sampler colours. UI names: model 1 = "GSP1200 Sampler" (drum), model 2 = "GS950 Unit" (rack). User page: [VINTAGE](../../SMS-AnvilleSampler/Docs/VINTAGE.md). Research and constants: `handoff/research/vintage-fx.md`; code: [VintageSettings](../../Common-Src/DSP/VintageSettings.hpp), [VintageProcessor](../../Common-Src/DSP/VintageProcessor.hpp).
+Two 12-bit sampler colours. UI names: model 1 = "GSP1200 Sampler" (drum), model 2 = "GS950 Unit" (rack). User page: [VINTAGE](../../SMS-AnvilleSampler/Docs/VINTAGE.md). Code: [VintageSettings](../../Common-Src/DSP/VintageSettings.hpp), [VintageProcessor](../../Common-Src/DSP/VintageProcessor.hpp).
 
 ## Settings
 
@@ -21,12 +21,12 @@ Two 12-bit sampler colours. UI names: model 1 = "GSP1200 Sampler" (drum), model 
 
 Processor: drive (level-compensated soft clip) -> bus pre-filter -> mid-tread quantiser -> hold at `rateHz` with 2-point polyBLEP (wet one sample late, dry delayed to match) -> model filter -> dry/wet. Drum: Dark..Bright = one-pole + 2 SVF table, Sweep = 4 one-poles opening to 18 kHz per hit and closing to 1 kHz (70 ms), Raw = none. Rack: 6th-order Butterworth at rate/2.5 x 2^tone; resonance raises the last stage Q to 8 and trims level (peak about +5 dB).
 
-- **Pad** (`SampleMixerSettings::vintage`): first on the pad, in `PlaybackVoice::render` right after the read, before pad/global filters, envelope, gain and pan. While on, the read is 2-tap linear (pitched playback keeps aliasing); the sinc and linear reads crossfade over 10 ms on a live change. `start` triggers Sweep; a retrigger keeps filter states. Not applied by Export Processed (like LP/HP/DIRTY).
+- **Pad** (`SampleMixerSettings::vintage`): first on the pad, in `PlaybackVoice::render` right after the read, before pad/global filters, envelope, gain and pan. While the rack model is on, the read is 2-tap linear (pitched playback keeps aliasing); the sinc and linear reads crossfade over 10 ms on a live change. The drum model (1.3.5) uses the GSP read instead (fixed 26041.67 Hz clock; quantised there only when GSP is on). The global bus cannot repitch. `start` triggers Sweep; a retrigger keeps filter states. Not applied by Export Processed (like LP/HP/DIRTY).
 - **Global**: `SamplerEngine::setGlobalVintage` (any non-audio thread, seqlock of 8 atomics, adopted per block). One bus instance (with pre-filter) on main and on each of the 16 aux outputs, on the summed buses after the voices, before raw previews and output gain. An idle bus (100 ms digital silence, tail < -120 dB) clears its state and costs two compares per frame.
 
 ## Real-time rules
 
-No allocation, lock, I/O or throw in `setTarget`/`process`; all state is fixed members. Bits, rate (log), drive, tone, resonance ramp 20 ms with coefficients every 16 samples; mix ramps per sample. A model, voicing or Off/On (or Mix 0) change crossfades old and new chains over 10 ms; further changes wait. Off and Mix 0 are exact bypasses after the fade (tested bit-identical). States below 1e-20 are flushed.
+`setTarget`/`process` use fixed members only. Bits, rate (log), drive, tone, resonance ramp 20 ms with coefficients every 16 samples; mix ramps per sample. A model, voicing or Off/On (or Mix 0) change crossfades old and new chains over 10 ms; further changes wait. Off and Mix 0 are exact bypasses after the fade (tested bit-identical). States below 1e-20 are flushed.
 
 ## State
 
@@ -35,14 +35,16 @@ No allocation, lock, I/O or throw in `setTarget`/`process`; all state is fixed m
 
 ## UI (1.2.94)
 
-- `src/ui/VintagePanel.hpp` (layout, knob mapping, labels), `VintagePanelController` (input), `VintagePanelRenderer.cpp`. `SamplerUiState::vintagePopup` is -1, a pad, or 64 (global).
+- `src/ui/VintagePanel*` (layout, labels, input, rendering). `SamplerUiState::vintagePopup` is -1, a pad, or 64 (global).
 - Buttons: `globalVintage` (main view, hidden while armed), `padVintage` (Sample Editor, inert while armed). The popup is modal (no click-through; Escape, X or outside closes) and is dropped when its pad, view or ARMED state changes. An open list or note menu swallows the click first.
 - Pad clicks, knob-drag release and double/middle-click reset send `VF1;...` on `pad_mix_NN`: `UndoController::applyPadVintage` sets only vintage as its own step (no 500 ms coalescing). The wheel sends MX9 and coalesces. A pad drag is audible on release; a global drag is live.
 
 ## GSP pitch mode (1.2.93)
 
-- Read: `Common-Src/DSP/GspPitch.hpp`, in `PlaybackVoice::render` in place of the sinc/linear read. From elapsed source frames `d` since the region start: machine ticks `k = floor(d / (src/26041.67 * r))`, stored index `floor(k * r)` (drop/repeat), source frame `floor(stored * src/26041.67)` (no filter), 12-bit mid-tread, held until the next tick. `r` = pad TUNE + global TUNE (global gated by GLOBAL MIXER). Pure function of the position: reverse, loops and region ends need no state; a live `r` change moves the read by one step at most. Vintage, DIRTY (mono fold of the GSP read), filters, envelope follow. A live toggle crossfades 10 ms; Off is bit-identical.
-- Effective = global OR pad. Pad: `SampleMixerSettings::gsp`, mixer codec **MX9** = MX8 + flag (MX1-MX8 decode Off), engine atomic `mixerGsp`, undoable, moves with the other mixer fields. Global: key `global_gsp` ("1"/"0", last state, hints 0, garbage/empty = Off), `SamplerEngine::setGlobalGsp`; not a host parameter, not undoable.
-- UI: `globalMixerGsp` (under global TUNE) is the global switch. Pad buttons: `topGsp` (header; detection/TUNE target = last played, else selected, even with detection Off; disabled without target or on empty visible pad) and `padGsp` (under pad TUNE). Lit when effective; with global on, clicks only show a status. A click sends `GS1;T` on the pad's `pad_mix_NN` key (`UndoController::togglePadGsp`: only that flag, one undo step); `GS1;?` asks for a new target's flag (and again after each UD1); the reply is `GS1;0|1`.
+1.3.5 research found no better open-source reader.
 
-Tests: `ui-geometry`, `ui-input-routing`, `gsp-pitch`, `vintage-processor` (research checks, engine Off bit-identity, aux, zero allocation, CPU print), `playback-voice`, `state-codec`, `pad-workflows`, `project-state`.
+- Read: `Common-Src/DSP/GspPitch.hpp`, in `PlaybackVoice::render` in place of the sinc/linear read. From elapsed source frames `d` since the region start: machine ticks `k = floor(d / (src/26041.67 * r))`, stored index `floor(k * r)` (drop/repeat), source frame `floor(stored * src/26041.67)` (no filter), 12-bit mid-tread, held until the next tick. `r` = pad TUNE + global TUNE (global gated by GLOBAL MIXER). Position-only, so reverse and loops need no state. Vintage, DIRTY (mono fold of the GSP read), filters, envelope follow. A live toggle crossfades 10 ms; Off is bit-identical.
+- Effective = global OR pad. Pad: `SampleMixerSettings::gsp`, mixer codec **MX9** = MX8 + flag (MX1-MX8 decode Off), engine atomic `mixerGsp`, undoable, moves with the other mixer fields. Global: key `global_gsp` ("1"/"0", last state, hints 0, garbage/empty = Off), `SamplerEngine::setGlobalGsp`; not a host parameter, not undoable.
+- UI: `globalMixerGsp` (under global TUNE) is the global switch. Pad buttons: `topGsp` (header; detection/TUNE target = last played, else selected, even with detection Off; disabled without target or on empty visible pad) and `padGsp` (under pad TUNE). Lit when effective; with global on, clicks only show a status. A click sends `GS1;T` on `pad_mix_NN` (`UndoController::togglePadGsp`, one undo step); `GS1;?` queries the flag (reply `GS1;0|1`).
+
+Tests: `gsp-pitch`, `vintage-processor`, `playback-voice`, `state-codec`, `pad-workflows`, `project-state` and the UI suites.

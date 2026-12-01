@@ -26,6 +26,7 @@ struct SamplerUiState {
 
     float gain = 0.0f;
     float monitorGain = 0.0f;
+    float preampType = 0.0f; // PreampType on the monitored input, 0 = CLEAN
     float globalPan = 0.0f;
     float globalTune = 0.0f;
     float globalLowpass = 0.0f;

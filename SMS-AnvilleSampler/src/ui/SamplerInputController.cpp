@@ -63,6 +63,7 @@ sms::ui::InteractiveTarget SamplerInputController::targetAt(const sms::ui::Point
     context.dropdown = fSession.dropdown();
     context.tuneEnabled = fSession.tuneAvailable();
     context.tuneMenu = fSession.analysis().tuneMenu;
+    context.preampMenu = fSession.preampMenu();
     context.vintagePopup = fSession.vintagePopup();
     context.vintageSettings = fSession.vintageSettings(context.vintagePopup);
     context.perBankMidi = fSession.state().midiBankMode == 0;
@@ -129,6 +130,26 @@ bool SamplerInputController::mouse(const sms::ui::Point position, const InputBut
             static_cast<void>(fHover.update(sms::ui::kNoInteractiveTarget));
             fHost.repaintSamplerInput();
         }
+        return true;
+    }
+
+    if (press && fSession.preampMenu()) {
+        // The open PRE list swallows the click that picks from it or dismisses it.
+        const auto clicked = targetAt(position);
+        if (button == InputButton::left && isTarget(clicked, InteractiveType::preampItem)) {
+            const auto parameter = kParameterPreampType;
+            fHost.editSamplerParameter(parameter, true); // one host gesture per choice
+            fSession.setControlValue(parameter, static_cast<float>(clicked.index));
+            fHost.editSamplerParameter(parameter, false);
+        }
+        fSession.closePreampMenu();
+        static_cast<void>(fHover.update(sms::ui::kNoInteractiveTarget));
+        fHost.repaintSamplerInput();
+        return true;
+    }
+    if (press && button == InputButton::left &&
+        isTarget(targetAt(position), InteractiveType::preampButton)) {
+        fSession.togglePreampMenu();
         return true;
     }
 
@@ -765,7 +786,7 @@ bool SamplerInputController::scroll(const sms::ui::Point position, const float d
         fVintage.wheel(targetAt(position), delta, adjustment);
         return true;
     }
-    if (fMixer.menu().active() || fSession.analysis().tuneMenu) return true;
+    if (fMixer.menu().active() || fSession.analysis().tuneMenu || fSession.preampMenu()) return true;
     const auto hovered = targetAt(position);
     if (fHover.update(hovered)) fHost.repaintSamplerInput();
     if (delta == 0.0f || !std::isfinite(delta)) return false;
@@ -845,6 +866,10 @@ bool SamplerInputController::keyboard(const InputKey key, const bool press, cons
     fSession.reconcileVintagePopup();
     if (press && key == InputKey::escape && fSession.vintagePopup() >= 0) {
         fSession.closeVintage();
+        return true;
+    }
+    if (press && key == InputKey::escape && fSession.preampMenu()) {
+        fSession.closePreampMenu();
         return true;
     }
     if (press && key == InputKey::escape && fSession.analysis().tuneMenu) {

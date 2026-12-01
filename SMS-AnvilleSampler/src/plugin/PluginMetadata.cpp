@@ -145,6 +145,11 @@ void initPluginParameter(const uint32_t index, DISTRHO::Parameter& parameter,
         setupParameter(index, parameter, "Monitor Gain", "monitor_gain_db", "dB",
                        0, "Gain applied only to monitored input; recorded audio is unchanged.");
         break;
+    case kParameterPreampType:
+        setupParameter(index, parameter, "Preamp", "preamp_type", "",
+                       kParameterIsInteger,
+                       "Monitor preamp: 0 = Clean, 1 N-73, 2 S-4KB, 3 A-2520, 4 Tape, 5 Tube, 6 Fuzz, 7 Diode.");
+        break;
     case kParameterGlobalPan:
         setupParameter(index, parameter, "Global Pan", "global_pan", "",
                        0, "Stereo balance added to each pad's Pan value.");

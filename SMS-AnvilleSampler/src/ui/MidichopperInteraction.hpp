@@ -123,6 +123,8 @@ enum class InteractiveType : int {
     vintageKnob,
     vintageValueLabel,
     donateButton, // header, right of the menu button
+    preampButton, // under the INPUT fader
+    preampItem,   // index = PreampType
 };
 
 class PadPressTracker {
@@ -535,6 +537,7 @@ struct InteractionContext {
     int dropdown = 0; // open Sample Editor list: 0 none, 1 CHOKE, 2 OUT
     bool tuneEnabled = false; // header TUNE and its caret have a note to work with
     bool tuneMenu = false;    // the note list under TUNE is open
+    bool preampMenu = false;  // the PRE type list is open
     int vintagePopup = -1;    // open vintage FX popup target, -1 closed
     sms::dsp::VintageSettings vintageSettings{}; // the popup target's settings
     std::span<const plugin::MainSampleSlice> mainSampleSlices;
@@ -701,6 +704,15 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         return sms::ui::kNoInteractiveTarget;
     }
 
+    if (context.preampMenu) { // modal: everything else only closes it
+        for (int item = 0; item < uiLayout::preampItemCount; ++item)
+            if (uiLayout::preampItem(item).contains(point))
+                return target(InteractiveType::preampItem, item);
+        if (uiLayout::preampButton().contains(point))
+            return target(InteractiveType::preampButton);
+        return sms::ui::kNoInteractiveTarget;
+    }
+
     if (context.vintagePopup >= 0) { // modal: outside it there is no target
         if (!uiLayout::vintagePanel.contains(point))
             return sms::ui::kNoInteractiveTarget;
@@ -814,6 +826,8 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
     if (context.tuneEnabled && uiLayout::tuneDropdown.contains(point))
         return target(InteractiveType::tuneDropdown);
 
+    if (uiLayout::preampButton().contains(point))
+        return target(InteractiveType::preampButton);
     for (int level = 0; level < 2; ++level) {
         if (uiLayout::levelValueLabel(level).contains(point))
             return target(InteractiveType::levelValueLabel, level);

@@ -1,0 +1,208 @@
+#include "SamplerEngine.hpp"
+#include "DSP/Preamp.hpp"
+
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <numbers>
+#include <vector>
+
+// Monitor preamp (Docs/AI/PREAMP.md): CLEAN is exact, every type stays bounded and finite,
+// levels stay close across types, the PRE type is an engine setting on the monitored input.
+namespace {
+using sms::dsp::Preamp;
+using sms::dsp::PreampType;
+
+void check(const bool condition, const char* message)
+{
+    if (!condition) {
+        std::cerr << "FAIL: " << message << '\n';
+        std::exit(EXIT_FAILURE);
+    }
+}
+
+constexpr double kRate = 48000.0;
+
+std::vector<float> render(const PreampType type, const float amplitude, const float gainDb,
+                          const double hz = 220.0, const unsigned frames = 48000U)
+{
+    Preamp preamp;
+    preamp.prepare(kRate);
+    const float gain = std::pow(10.0f, gainDb / 20.0f);
+    preamp.configure(type, gain);
+    std::vector<float> out(frames);
+    for (unsigned i = 0U; i < frames; ++i) {
+        const auto x = static_cast<float>(amplitude * std::sin(
+            2.0 * std::numbers::pi * hz * static_cast<double>(i) / kRate));
+        float l = 0.0f, r = 0.0f;
+        preamp.process(x, -x, l, r);
+        check(std::isfinite(r), "the right channel is finite too");
+        out[i] = l;
+    }
+    return out;
+}
+
+double rmsDb(const std::vector<float>& x)
+{
+    double sum = 0.0;
+    for (std::size_t i = 4800U; i < x.size(); ++i)
+        sum += static_cast<double>(x[i]) * x[i];
+    return 10.0 * std::log10(sum / static_cast<double>(x.size() - 4800U) + 1.0e-20);
+}
+
+void cleanIsExact()
+{
+    Preamp preamp;
+    preamp.prepare(kRate);
+    preamp.configure(PreampType::clean, 0.37f);
+    check(!preamp.active(), "CLEAN is inactive");
+    check(!sms::dsp::kPreampLabels[0][0] || std::string(sms::dsp::kPreampLabels[0]) == "CLEAN",
+          "the first entry is CLEAN");
+    sms::dsp::PreampChannel channel;
+    for (const float x : {0.0f, 0.3f, -1.7f, 5.0f})
+        check(std::bit_cast<std::uint32_t>(channel.process(PreampType::clean, x, 1.0f, 0.0f, 1.0f)) ==
+                  std::bit_cast<std::uint32_t>(x),
+              "the CLEAN channel returns its input bit for bit");
+    check(sms::dsp::preampTypeFromValue(-3.0f) == PreampType::clean &&
+              sms::dsp::preampTypeFromValue(99.0f) == PreampType::diode &&
+              sms::dsp::preampTypeFromValue(std::nanf("")) == PreampType::clean &&
+              sms::dsp::preampTypeFromValue(4.2f) == PreampType::tape,
+          "a stored type is clamped and rounded");
+}
+
+void boundedAndFinite()
+{
+    for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
+        for (const float amplitude : {0.001f, 0.25f, 1.0f, 4.0f, 100.0f}) {
+            for (const float gainDb : {-24.0f, 0.0f, 12.0f}) {
+                const auto out = render(static_cast<PreampType>(type), amplitude, gainDb);
+                float peak = 0.0f;
+                for (const float v : out) {
+                    check(std::isfinite(v), "preamp output is finite");
+                    peak = std::max(peak, std::abs(v));
+                }
+                check(peak < 2.2f, "preamp output stays bounded even for a huge input");
+            }
+        }
+        // Silence decays to exact zero: no denormals linger in the states.
+        Preamp preamp;
+        preamp.prepare(kRate);
+        preamp.configure(static_cast<PreampType>(type), 4.0f);
+        float l = 0.0f, r = 0.0f;
+        for (unsigned i = 0U; i < 200U; ++i)
+            preamp.process(i < 100U ? 0.9f : 0.0f, 0.9f, l, r);
+        for (unsigned i = 0U; i < 400000U; ++i)
+            preamp.process(0.0f, 0.0f, l, r);
+        check(l == 0.0f && r == 0.0f, "a silent input flushes to exact zero (no denormals)");
+    }
+}
+
+void levelsStayClose()
+{
+    // Unity small-signal gain; driven levels differ by only a few dB across types.
+    for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
+        const auto quiet = render(static_cast<PreampType>(type), 0.01f, 0.0f);
+        check(std::abs(rmsDb(quiet) - rmsDb(render(PreampType::clean, 0.01f, 0.0f))) < 0.5,
+              "a quiet signal keeps its level at 0 dB INPUT");
+        for (const float amplitude : {0.25f, 0.5f}) {
+            const auto tape = rmsDb(render(PreampType::tape, amplitude, 12.0f));
+            const auto level = rmsDb(render(static_cast<PreampType>(type), amplitude, 12.0f));
+            check(std::abs(level - tape) < 4.0, "driven levels stay within a few dB across types");
+        }
+    }
+    // More drive is louder, never wildly so.
+    for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
+        const auto low = rmsDb(render(static_cast<PreampType>(type), 0.25f, 0.0f));
+        const auto high = rmsDb(render(static_cast<PreampType>(type), 0.25f, 12.0f));
+        check(high > low && high - low < 12.5, "INPUT drives the stage without a level jump");
+    }
+}
+
+void drivenSignalGainsHarmonics()
+{
+    // A driven 1 kHz tone grows odd (symmetric types) or even (biased types) partials.
+    const auto magnitude = [](const std::vector<float>& x, const double hz) {
+        double re = 0.0, im = 0.0;
+        for (std::size_t i = 4800U; i < x.size(); ++i) {
+            const double w = 2.0 * std::numbers::pi * hz * static_cast<double>(i) / kRate;
+            re += x[i] * std::cos(w);
+            im += x[i] * std::sin(w);
+        }
+        return std::hypot(re, im) / static_cast<double>(x.size() - 4800U);
+    };
+    const auto tape = render(PreampType::tape, 0.5f, 12.0f, 1000.0);
+    check(magnitude(tape, 3000.0) > 0.01 && magnitude(tape, 2000.0) < 0.002,
+          "TAPE adds odd harmonics");
+    const auto tube = render(PreampType::tube, 0.5f, 12.0f, 1000.0);
+    check(magnitude(tube, 2000.0) > 0.01, "TUBE adds even harmonics");
+    const auto clean = render(PreampType::clean, 0.5f, 12.0f, 1000.0);
+    check(magnitude(clean, 3000.0) < 1.0e-4, "CLEAN adds no harmonics");
+}
+
+void cpuPerType()
+{
+    for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
+        Preamp preamp;
+        preamp.prepare(kRate);
+        preamp.configure(static_cast<PreampType>(type), 3.0f);
+        float l = 0.0f, r = 0.0f, sink = 0.0f;
+        constexpr unsigned kFrames = 2000000U;
+        const auto start = std::chrono::steady_clock::now();
+        for (unsigned i = 0U; i < kFrames; ++i) {
+            const float x = 0.6f * std::sin(0.05f * static_cast<float>(i & 1023U));
+            preamp.process(x, x, l, r);
+            sink += l;
+        }
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        const double percent = 100.0 * seconds / (static_cast<double>(kFrames) / kRate);
+        std::cout << "preamp " << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)]
+                  << ": " << percent << " % of one core at 48 kHz stereo (sink " << (sink != 0.0f) << ")\n";
+        check(percent < 5.0, "a preamp type costs less than 5% of one core");
+    }
+}
+
+void engineMonitorPath()
+{
+    using namespace midichopper;
+    const auto run = [](const float type, const float gain) {
+        SamplerEngine engine(48000.0, 0.1);
+        auto settings = engine.settings();
+        settings.monitorInput = true;
+        settings.monitorGain = gain;
+        settings.preampType = type;
+        engine.setSettings(settings);
+        std::vector<float> in(2048), out(2048), outR(2048), inR(2048);
+        for (std::size_t i = 0U; i < in.size(); ++i)
+            in[i] = inR[i] = 0.5f * std::sin(0.03f * static_cast<float>(i));
+        engine.process(in.data(), inR.data(), out.data(), outR.data(), static_cast<std::uint32_t>(in.size()));
+        return std::pair{in, out};
+    };
+    const auto [in, clean] = run(0.0f, 0.5f);
+    for (std::size_t i = 0U; i < in.size(); ++i)
+        check(clean[i] == in[i] * 0.5f, "CLEAN monitoring is exactly input times INPUT gain");
+    const auto [in2, driven] = run(4.0f, 4.0f);
+    bool differs = false;
+    for (std::size_t i = 0U; i < in2.size(); ++i) {
+        check(std::isfinite(driven[i]) && std::abs(driven[i]) < 2.0f, "driven monitor stays bounded");
+        differs = differs || std::abs(driven[i] - in2[i] * 4.0f) > 0.05f;
+    }
+    check(differs, "TAPE drive changes the monitored signal");
+    const auto [in3, backToClean] = run(0.0f, 4.0f);
+    for (std::size_t i = 0U; i < in3.size(); ++i)
+        check(backToClean[i] == in3[i] * 4.0f, "CLEAN stays exact at high INPUT gain");
+}
+} // namespace
+
+int main()
+{
+    cleanIsExact();
+    boundedAndFinite();
+    levelsStayClose();
+    drivenSignalGainsHarmonics();
+    engineMonitorPath();
+    cpuPerType();
+    std::cout << "Preamp tests passed\n";
+}

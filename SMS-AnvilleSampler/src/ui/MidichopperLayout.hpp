@@ -32,6 +32,26 @@ inline constexpr sms::ui::Rect outputMeter{1294.0f, 140.0f, 44.0f, 476.0f};
     return {meter.x - 2.0f, meter.y + meter.height + 24.0f, meter.width + 4.0f, 18.0f};
 }
 
+/** PRE: monitor preamp type button under the INPUT fader (content coordinates), and its list. */
+inline constexpr int preampItemCount = 8;
+inline constexpr float preampItemHeight = 22.0f;
+[[nodiscard]] constexpr sms::ui::Rect preampButton() noexcept
+{
+    return {inputMeter.x - contentOffsetX, 664.0f, 44.0f, 22.0f};
+}
+[[nodiscard]] constexpr sms::ui::Rect preampMenuBox() noexcept
+{
+    const auto button = preampButton();
+    const float height = static_cast<float>(preampItemCount) * preampItemHeight + 8.0f;
+    return {button.x + 48.0f, button.y + button.height - height, 100.0f, height};
+}
+[[nodiscard]] constexpr sms::ui::Rect preampItem(const int index) noexcept
+{
+    const auto box = preampMenuBox();
+    return {box.x + 4.0f, box.y + 4.0f + static_cast<float>(index) * preampItemHeight,
+            box.width - 8.0f, preampItemHeight};
+}
+
 [[nodiscard]] constexpr sms::ui::Rect levelFaderTrack(const sms::ui::Rect bounds) noexcept
 {
     return {bounds.x + bounds.width * 0.5f - 3.0f, bounds.y + 17.0f,

@@ -289,6 +289,7 @@ protected:
             fSession.targetGspEnabled(), fSession.targetGspOn(),
             fSession.state().globalVintage, fSession.vintagePopup(),
             fSession.state().globalEntropy,
+            fSession.state().preampType, fSession.preampMenu(),
         };
         midichopper::ui::draw(*this, view);
         endLogicalDisplay();

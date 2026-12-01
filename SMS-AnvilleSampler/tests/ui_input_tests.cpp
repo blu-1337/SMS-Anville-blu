@@ -889,6 +889,52 @@ void vintagePopup()
           "no global vintage button while ARMED");
 }
 
+// PRE: a button under the INPUT fader opens a modal type list in every view; a pick is one
+// host gesture; any other click or Escape only closes it.
+void preampMenu()
+{
+    const auto pre = center(layout::preampButton());
+    for (const bool editor : {false, true}) {
+        Fixture f;
+        if (editor)
+            f.readyEditor();
+        f.gestures.clear();
+        f.parameters.clear();
+        check(f.session.state().preampType == 0.0f, "a new instance starts on CLEAN");
+        f.click(pre);
+        check(f.session.preampMenu() && f.parameters.empty(), "PRE opens the list without changing anything");
+        f.click(center(layout::preampItem(4)));
+        check(!f.session.preampMenu() && f.session.state().preampType == 4.0f &&
+                  f.parameters.size() == 1U && f.parameters[0] == std::pair<std::uint32_t, float>{kParameterPreampType, 4.0f} &&
+                  f.gestures.size() == 2U && f.gestures[0] == std::pair<std::uint32_t, bool>{kParameterPreampType, true} &&
+                  f.gestures[1] == std::pair<std::uint32_t, bool>{kParameterPreampType, false},
+              "picking a type is one balanced host gesture");
+        f.click(pre);
+        f.click(center(layout::preampItem(0)));
+        check(f.session.state().preampType == 0.0f && f.parameters.back().second == 0.0f, "CLEAN is the first entry");
+        f.parameters.clear();
+        f.click(pre);
+        f.click({600.0f, 300.0f});
+        check(!f.session.preampMenu() && f.parameters.empty(), "an outside click only closes the list");
+        f.click(pre);
+        f.click(pre);
+        check(!f.session.preampMenu(), "PRE toggles the list");
+        f.click(pre);
+        check(f.input.keyboard(InputKey::escape, true) && !f.session.preampMenu() && f.parameters.empty(),
+              "Escape closes the list");
+        f.click(pre);
+        check(f.input.scroll(center(layout::levelFader(0)), 1.0f, false, false) && f.parameters.empty(),
+              "the open list swallows the wheel");
+        f.click(pre);
+    }
+    for (int item = 0; item < layout::preampItemCount; ++item) {
+        const auto cell = layout::preampItem(item);
+        check(cell.height > 0.0f && cell.x + cell.width <= static_cast<float>(layout::canvasWidth) &&
+                  cell.y >= 0.0f && cell.y + cell.height <= static_cast<float>(layout::canvasHeight),
+              "every PRE entry sits inside the window");
+    }
+}
+
 void donateClicks()
 {
     const std::vector<std::string> once{
@@ -935,6 +981,7 @@ void donateClicks()
 
 int main()
 {
+    preampMenu();
     donateClicks();
     gspLinkage();
     vintagePopup();

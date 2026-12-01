@@ -92,6 +92,10 @@ class SamplerUiSession final : private ChopEditorHost, private PadActionHost,
     void tuneNearest();
     void toggleTuneMenu();
     void closeTuneMenu();
+    /** PRE type list under the INPUT fader (every view). */
+    [[nodiscard]] bool preampMenu() const noexcept { return fPreampMenu; }
+    void togglePreampMenu();
+    void closePreampMenu();
     /** Tunes to a pitch class (0 = C) in the nearest octave and closes the list. */
     void chooseTuneNote(int pitchClass);
     /** Main Sample AUTO COLOR / CLEAR COLORS: slice zones and pad colours together. */
@@ -250,6 +254,7 @@ class SamplerUiSession final : private ChopEditorHost, private PadActionHost,
     int fFollowBank = -1;
     Time fFollowBankDeadline{};
     int fDropdown = 0;
+    bool fPreampMenu = false;
     bool fEditorAuditionLoop = false;
     bool fCaptureTargetRequestAlternateHalf = false;
     plugin::PlaybackPadEventTracker fPlaybackPadEvents;

@@ -8,19 +8,16 @@ the filters.
 After Highpass, a divider and **Global Mixer** power button control whether the
 selected pad uses global Direction, Pan, Dirty, Tune, Lowpass, and Highpass.
 It defaults to enabled, including in older projects, and saves with the pad.
-Pad controls and the separate OUT
-master fader remain active. With Global Direction reversed, toggling bypass
+Pad controls and OUT remain active. With Global Direction reversed, toggling bypass
 also turns the playing sample at its current source position.
 
-All pad mixer and ADSR edits reach active playback on the next audio block.
+Pad mixer and ADSR edits reach active playback on the next audio block.
 Hold and editor Loop repeat the ADSR on every Start/End pass; Release fades each
 pass's end, capped to half the pass. Hold note-off uses the full Release from
 the current level and loops through the tail. One Shot plays its envelope once.
 
-**Direction** shows dim ▶▶ for Forward and lit ◀◀ for Reverse in the theme
-accent color. Each pad saves its own direction,
-defaulting to Forward.
-Reverse flips the entire waveform in Sample
+**Direction** shows dim ▶▶ for Forward and lit ◀◀ for Reverse. Each pad saves
+its own direction, default Forward. Reverse flips the entire waveform in Sample
 Editor and mirrors the cut points, preserving the selected raw audio region.
 Flipping a playing pad turns it at once, at the same source position, without
 restarting ADSR or filters. One Shot finishes once and ignores note-off; Hold repeats until note-off and
@@ -39,11 +36,12 @@ sets the monitored input level; **OUT** sets sample playback and raw-preview
 level. Their gains are independent: OUT leaves monitoring unchanged, and IN
 leaves playback and recorded PCM unchanged. Both range from −24 to +12 dB and
 default to 0 dB. Monitor Off/On/Auto still controls whether input is audible.
-The surrounding stereo LEDs show raw input and the final combined output.
+**PRE**, under IN, picks a preamp for the monitored input: CLEAN (default, no change), N-73, S-4KB, A-2520, TAPE, TUBE, FUZZ or DIODE. Raise IN to drive it; levels stay close between types. Recordings are never coloured.
+The stereo LEDs show raw input and the final output.
 
 Clean playback uses windowed-sinc resampling for Tune and sample-rate conversion,
 reducing aliasing when speeding samples up. Pad and global Tune combine. Stored
-audio stays unchanged; older pitched projects may sound different. Dirty retains
+audio stays unchanged. Dirty retains
 its original interpolation and character. High speeds with many voices cost
 more CPU.
 

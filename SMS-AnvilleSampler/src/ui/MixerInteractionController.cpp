@@ -287,9 +287,11 @@ void MixerInteractionController::updateGlobalDrag(const sms::ui::Point position)
     }
     // LOWPASS is drawn mirrored (100% at the left), so its drag and wheel run the other way.
     const float dragY = parameter == kParameterGlobalLowpass ? 2.0f * fGlobalStartY - y : y;
+    const auto adjustment = parameter == kParameterGlobalTuneSemitones
+        ? midichopper::ui::tuneAdjustment(fGlobalAdjustment) : fGlobalAdjustment;
     fHost.setMixerParameter(parameter, midichopper::ui::globalKnobDraggedValue(
         parameter, startValue, fGlobalStartY, dragY, steppedIncrement,
-        fGlobalAdjustment, settings(parameter)));
+        adjustment, settings(parameter)));
 }
 
 void MixerInteractionController::updateSampleDrag(const MixerInteractionContext& context, const sms::ui::Point position)
@@ -336,8 +338,8 @@ void MixerInteractionController::updateSampleDrag(const MixerInteractionContext&
     }
     const float dragY = fSampleDrag == 3 ? 2.0f * fSampleStartY - y : y; // mirrored LOWPASS
     const float adjusted = midichopper::ui::knobDraggedValue(
-        startValue, fSampleStartY, dragY, minimum, maximum,
-        steppedIncrement, fSampleAdjustment);
+        startValue, fSampleStartY, dragY, minimum, maximum, steppedIncrement,
+        fSampleDrag == 2 ? midichopper::ui::tuneAdjustment(fSampleAdjustment) : fSampleAdjustment);
     switch (fSampleDrag) {
     case 0:
         mixer.gainDecibels = adjusted;
@@ -526,9 +528,8 @@ bool MixerInteractionController::faderPress(const MixerInteractionContext& conte
     if (isTarget(clicked, InteractiveType::levelValueLabel)) {
         if (doubleClick)
             beginEntry(context, clicked);
-    } else if (doubleClick) {
-        beginEntry(context, clicked);
-        fEntryPointerCaptured = true;
+    } else if (doubleClick) { // INPUT / OUTPUT: back to the default, one gesture
+        static_cast<void>(resetControl(context, clicked));
     } else {
         fFaderDrag = clicked.index;
         const auto bounds = layout::levelFader(clicked.index);
@@ -766,10 +767,11 @@ bool MixerInteractionController::wheel(const MixerInteractionContext& context,
                 adjustment);
             break;
         case 2:
+            // Whole semitones; Ctrl, Alt or Shift: 1 cent per notch.
             mixer.tuneSemitones = midichopper::ui::knobWheelAdjustedValue(
-                mixer.tuneSemitones, delta, 0.25f, 1.0f,
+                mixer.tuneSemitones, delta, 0.1f, 1.0f,
                 sms::dsp::kMinimumTuneSemitones,
-                sms::dsp::kMaximumTuneSemitones, adjustment);
+                sms::dsp::kMaximumTuneSemitones, midichopper::ui::tuneAdjustment(adjustment));
             break;
         case 3:
             mixer.lowpass = midichopper::ui::knobWheelAdjustedValue(
@@ -806,13 +808,15 @@ bool MixerInteractionController::wheel(const MixerInteractionContext& context,
             const auto parameter = midichopper::ui::globalValueParameterForTarget(hovered);
             const std::array<float, 5> values{context.globalRaw[0], context.globalRaw[1], context.globalRaw[2],
                 context.globalRaw[3], context.globalRaw[4]};
-            constexpr std::array<float, 5> increments{0.5f, 0.05f, 0.25f, 0.025f, 0.025f};
+            constexpr std::array<float, 5> increments{0.5f, 0.05f, 0.1f, 0.025f, 0.025f};
             setWheelValue(parameter,
                 midichopper::ui::globalKnobWheelAdjustedValue(parameter,
                     values[static_cast<std::size_t>(hovered.index)],
                     parameter == kParameterGlobalLowpass ? -delta : delta,
                     increments[static_cast<std::size_t>(hovered.index)],
-                    adjustment, settings(parameter)));
+                    parameter == kParameterGlobalTuneSemitones
+                        ? midichopper::ui::tuneAdjustment(adjustment) : adjustment,
+                    settings(parameter)));
             return true;
         }
         switch (hovered.index) {

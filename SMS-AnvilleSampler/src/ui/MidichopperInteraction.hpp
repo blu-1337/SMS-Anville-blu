@@ -341,9 +341,16 @@ enum class KnobAdjustment : std::uint8_t {
     normal = 0,
     fine,
     stepped,
+    alt, // Alt held: like normal everywhere except TUNE, where it means free cents
 };
 
 inline constexpr float kFineKnobScale = 0.1f;
+
+/** TUNE snaps to whole semitones unless Ctrl, Alt or Shift asks for free cents. */
+[[nodiscard]] constexpr KnobAdjustment tuneAdjustment(const KnobAdjustment adjustment) noexcept
+{
+    return adjustment == KnobAdjustment::normal ? KnobAdjustment::stepped : KnobAdjustment::fine;
+}
 
 /** Adjust a knob by dragging, with optional fine movement or value snapping. */
 [[nodiscard]] inline float knobDraggedValue(const float startValue,

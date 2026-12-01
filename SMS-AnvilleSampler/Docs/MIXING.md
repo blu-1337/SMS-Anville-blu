@@ -13,32 +13,26 @@ master fader remain active. With Global Direction reversed, toggling bypass
 also turns the playing sample at its current source position.
 
 All pad mixer and ADSR edits reach active playback on the next audio block.
-Hold and editor Loop repeat the ADSR shape on every Start/End pass, so edited
-Attack and Decay are heard on subsequent passes. Release fades each pass's end,
-capped to half the pass duration. Hold note-off instead uses the full Release
-from the current level and keeps looping through its tail without retriggering
-the envelope. One Shot plays its envelope once.
+Hold and editor Loop repeat the ADSR on every Start/End pass; Release fades each
+pass's end, capped to half the pass. Hold note-off uses the full Release from
+the current level and loops through the tail. One Shot plays its envelope once.
 
 **Direction** shows dim ▶▶ for Forward and lit ◀◀ for Reverse in the theme
 accent color. Each pad saves its own direction,
 defaulting to Forward.
 Reverse flips the entire waveform in Sample
 Editor and mirrors the cut points, preserving the selected raw audio region.
-Flipping a playing pad takes
-effect immediately at the corresponding mirrored position. Playback continues from the same source position in the opposite
-direction, without restarting ADSR or filters, including an existing release.
-One Shot finishes once and ignores note-off; Hold repeats until note-off and
+Flipping a playing pad turns it at once, at the same source position, without
+restarting ADSR or filters. One Shot finishes once and ignores note-off; Hold repeats until note-off and
 release finish. Cut Point Editor and Split Sample always show and preview the
 original, unflipped audio. Direction never modifies stored audio.
 
 **Global Direction** is a saved master toggle. It combines with each pad's
-setting: Reverse on both means Forward playback. Toggling it immediately turns
-all active pads with Global Mixer enabled at their current source positions, preserving envelopes,
-release tails, filters, and polyphony in One Shot and Hold. New triggers also
-use the master setting. Pad directions and cut points stay saved independently;
-Sample Editor shows the combined waveform and mirrored cuts. Its pad arrows
-show the pad's own setting. Raw previews, monitoring, and per-pad exports are
-unaffected by Global Direction.
+setting: Reverse on both means Forward playback. Toggling it turns all active
+pads with Global Mixer enabled at their current source positions, keeping
+envelopes, tails, filters and polyphony; new triggers use it too. Pad directions
+and cut points stay saved independently. Raw previews, monitoring, and per-pad
+exports are unaffected.
 
 The vertical faders at the window edges are available in every view. **IN**
 sets the monitored input level; **OUT** sets sample playback and raw-preview
@@ -54,8 +48,8 @@ its original interpolation and character. High speeds with many voices cost
 more CPU.
 
 Drag the fader cap or click its slot; wheel to adjust. Double-click the fader
-or its value for exact entry; middle-click resets to 0 dB within the selected
-range. See [numeric entry and keyboard navigation](../README.md#general-controls).
+to reset it to 0 dB; double-click its value for exact entry. Middle-click also
+resets, within the selected range. See [numeric entry and keyboard navigation](../README.md#general-controls).
 Levels are host parameters saved with projects.
 
 **Lowpass** removes treble as you raise it from 0% to 100%. **Highpass** removes
@@ -68,6 +62,8 @@ or global button to cycle, or use the wheel. Steeper slopes cut faster.
 filtering and tune. You can enable it for one pad or for every pad using the
 global switch. Monitoring the input remains clean. The pad effects are saved
 with each pad; global effects are host parameters saved with the project.
+
+**Tune** (pad and global) moves in whole semitones when dragged or wheeled. Hold Ctrl, Alt or Shift for free fine tuning in cents; a typed value can be anything. Older projects keep their saved values until you drag.
 
 Drag or wheel Lowpass and Highpass. Double-click or middle-click a knob to reset
 it; double-click its value to type one. Click Dirty to toggle it.

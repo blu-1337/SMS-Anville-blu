@@ -37,7 +37,7 @@ shared defaults and host precedence.
 
 The custom range remaps the complete original host/MIDI range into its selected
 audible range. Raw host values are unchanged by settings edits; displayed and
-audible values use the mapped range. Quantized mode uses the existing Ctrl+wheel
+audible values use the mapped range. TUNE snaps to semitones; Ctrl/Alt/Shift (`tuneAdjustment`) give free cents. Fader double-click resets. Quantized mode uses the existing Ctrl+wheel
 steps listed in the knob settings manual. Zero Snap holds a region
 around zero at zero and continuously rescales either side to preserve endpoints.
 Each side's width is 5% of the selected span, capped at half its distance from

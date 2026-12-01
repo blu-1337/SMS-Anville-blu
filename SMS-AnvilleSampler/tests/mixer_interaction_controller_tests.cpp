@@ -209,7 +209,7 @@ void knobAndWheelGestures()
     effect(f.host, 0, "set", kParameterGlobalPan, 0.2f);
 
     f.host.effects.clear();
-    f.mixer.wheel(f.context, target(InteractiveType::globalMixerKnob, 2), 1.0f, KnobAdjustment::stepped);
+    f.mixer.wheel(f.context, target(InteractiveType::globalMixerKnob, 2), 1.0f, KnobAdjustment::normal);
     check(f.host.effects.size() == 3U, "global wheel sends a balanced gesture");
     effect(f.host, 0, "begin", kParameterGlobalTuneSemitones);
     effect(f.host, 1, "set", kParameterGlobalTuneSemitones, 1.0f);
@@ -245,6 +245,61 @@ void knobAndWheelGestures()
     check(near(f.context.mixer.pan, 0.1f), "pad fine drag retains original start value and fine scale");
     f.mixer.releaseKnob(f.context);
     check(!f.mixer.sampleDragging(), "pad release commits and ends drag");
+}
+
+void tuneSnapsToSemitones()
+{
+    Fixture f;
+    f.context.view = MixerValueEntryView::sampleEditor;
+    const auto knob = target(InteractiveType::mixerKnob, 2);
+    const auto drag = [&](const KnobAdjustment adjustment, const float start, const float dy) {
+        f.context.mixer.tuneSemitones = start;
+        f.mixer.sampleMixerPress(f.context, knob, {100.0f, 100.0f}, adjustment);
+        f.mixer.motion(f.context, {100.0f, 100.0f - dy});
+        const float value = f.context.mixer.tuneSemitones;
+        f.mixer.releaseKnob(f.context);
+        return value;
+    };
+    const auto whole = [](const float v) { return std::abs(v - std::round(v)) < 1.0e-5f; };
+    for (const float dy : {7.0f, 13.0f, 31.0f}) {
+        check(whole(drag(KnobAdjustment::normal, 0.0f, dy)) && drag(KnobAdjustment::normal, 0.0f, dy) != 0.0f,
+              "pad TUNE drag lands on whole semitones");
+        check(whole(drag(KnobAdjustment::normal, 0.37f, dy)), "an old off-semitone value snaps on the next drag");
+        for (const auto free : {KnobAdjustment::stepped, KnobAdjustment::alt, KnobAdjustment::fine})
+            check(!whole(drag(free, 0.0f, dy)), "Ctrl, Alt and Shift give free cents");
+    }
+    const auto fine = drag(KnobAdjustment::alt, 0.0f, 12.0f);
+    check(fine > 0.0f && fine < 1.0f, "free TUNE drag moves in cents");
+
+    f.host.effects.clear();
+    f.context.mixer.tuneSemitones = 0.37f;
+    f.mixer.wheel(f.context, knob, 1.0f, KnobAdjustment::normal);
+    check(f.context.mixer.tuneSemitones == 1.0f, "pad TUNE wheel snaps to the next semitone");
+    f.mixer.wheel(f.context, knob, 1.0f, KnobAdjustment::alt);
+    check(near(f.context.mixer.tuneSemitones, 1.01f), "Alt wheel moves 1 cent");
+    f.mixer.wheel(f.context, knob, -1.0f, KnobAdjustment::stepped);
+    check(near(f.context.mixer.tuneSemitones, 1.0f), "Ctrl wheel moves 1 cent");
+
+    const auto global = target(InteractiveType::globalMixerKnob, 2);
+    f.host.effects.clear();
+    f.context.globalRaw[2] = 0.37f;
+    f.mixer.wheel(f.context, global, 1.0f, KnobAdjustment::normal);
+    check(f.host.effects.size() == 3U && near(f.host.effects[1].value, 1.0f),
+          "global TUNE wheel snaps to the next semitone");
+    f.host.effects.clear();
+    f.mixer.wheel(f.context, global, 1.0f, KnobAdjustment::alt);
+    check(near(f.host.effects[1].value, 1.01f), "global TUNE Alt wheel moves 1 cent");
+    f.host.effects.clear();
+    f.context.globalRaw[2] = 0.0f;
+    f.mixer.globalMixerPress(f.context, global, {100.0f, 100.0f}, KnobAdjustment::normal, {});
+    f.mixer.motion(f.context, {100.0f, 87.0f});
+    check(!f.host.effects.empty() && whole(f.host.effects.back().value), "global TUNE drag lands on whole semitones");
+    f.mixer.releaseKnob(f.context);
+    f.host.effects.clear();
+    f.mixer.globalMixerPress(f.context, global, {100.0f, 100.0f}, KnobAdjustment::alt, {});
+    f.mixer.motion(f.context, {100.0f, 87.0f});
+    check(!f.host.effects.empty() && !whole(f.host.effects.back().value), "global TUNE Alt drag is free");
+    f.mixer.releaseKnob(f.context);
 }
 
 void slopeButtonCycles()
@@ -335,12 +390,16 @@ void faderAndCapture()
     effect(f.host, 2, "end", kParameterMonitorGainDb);
     f.host.effects.clear();
     f.mixer.faderPress(f.context, monitor, atMaximum, Clock::time_point{} + 1100ms);
-    check(f.mixer.entry().target() == target(InteractiveType::levelValueLabel, 0) &&
-          !f.mixer.faderDragging() && f.host.effects.empty(), "second fader click opens numeric input");
-    check(!f.mixer.releaseCaptured(MixerPointerButton::middle) && f.mixer.releaseCaptured() &&
-          !f.mixer.releaseCaptured(), "middle release preserves one-shot numeric left capture");
+    check(!f.mixer.entry().target().valid() && !f.mixer.faderDragging() &&
+          f.host.effects.size() == 3U, "second fader click resets INPUT in one gesture");
+    effect(f.host, 0, "begin", kParameterMonitorGainDb);
+    effect(f.host, 1, "set", kParameterMonitorGainDb, 0.0f);
+    effect(f.host, 2, "end", kParameterMonitorGainDb);
+    check(f.mixer.releaseCaptured() && !f.mixer.releaseCaptured(),
+          "the reset swallows its own button release once");
 
     f.mixer.cancelEntry();
+    f.host.effects.clear();
     check(f.mixer.resetControl(f.context, target(InteractiveType::globalMixerKnob, 5)),
           "middle reset recognizes global slope");
     check(f.host.effects.size() == 1U, "global middle reset preserves the original unbracketed send");
@@ -598,6 +657,7 @@ int main()
     numericEntry();
     keyboardNavigation();
     knobAndWheelGestures();
+    tuneSnapsToSemitones();
     slopeButtonCycles();
     globalSlopeButtonCycles();
     staleSampleDragRoutesToGlobal();

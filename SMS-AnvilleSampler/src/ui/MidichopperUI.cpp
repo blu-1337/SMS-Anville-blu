@@ -43,6 +43,7 @@ KnobAdjustment knobAdjustment(const uint modifiers) noexcept
 {
     if ((modifiers & DGL_NAMESPACE::kModifierControl) != 0U) return KnobAdjustment::stepped;
     if ((modifiers & DGL_NAMESPACE::kModifierShift) != 0U) return KnobAdjustment::fine;
+    if ((modifiers & DGL_NAMESPACE::kModifierAlt) != 0U) return KnobAdjustment::alt;
     return KnobAdjustment::normal;
 }
 bool snapBypass(const uint modifiers) noexcept

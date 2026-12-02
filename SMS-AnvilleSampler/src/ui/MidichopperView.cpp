@@ -41,7 +41,6 @@ void draw(DGL_NAMESPACE::NanoVG& canvas, const ViewState& state)
     drawMainFooter(ctx);
     drawTuneMenu(ctx);
     drawVintagePanel(ctx);
-    drawPreampMenu(ctx);
     drawMenus(ctx);
     ctx.canvas.restore();
 }

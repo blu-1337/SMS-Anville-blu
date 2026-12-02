@@ -1,12 +1,13 @@
-# Monitor preamp (1.3.8, extended in 1.3.9)
+# PRE preamp (vintage model, 1.3.10)
 
-The INPUT gain can drive a saturating preamp stage on the monitored input. Display names are generic; the models are original waveshapers, not ports or copies of any product.
+PRE is the fourth vintage model (`VintageModel::pre`, value 3, appended; the popup lists Off, PRE, GSP1200 Sampler, GS950 Unit). It replaced the 1.3.8/1.3.9 INPUT-side PRE: INPUT is plain gain again and the `kParameterPreampType` host parameter was removed before any release. A project saved by those builds loads without a PRE type (no migration). Display names are generic; the models are original waveshapers, not ports.
 
 ## Behaviour
 
-- Host parameter `kParameterPreampType` (appended, ID 73, integer 0-13, default 0, saved with the project, so one host gesture is one undo step; old projects load CLEAN). Engine: `EngineSettings::preampType`, set from `PluginControls`.
-- Only the monitored input (`SamplerEngine::process`, where `monitorGain` applied). Recorded PCM, pad playback and OUT are untouched. CLEAN takes the old expression `in * monitorGain` (bit-identical; tested).
-- The INPUT gain multiplies the signal before the curve, so pushing INPUT drives the stage; every curve has unity small-signal slope, so a quiet signal keeps its level and a driven one saturates.
+- `VintageSettings::voicing` holds the `PreampType` (0 CLEAN .. 13 HALF) for model 3; `sanitize` clamps it to 13 for PRE and to 5 for the other models. `vintageWithModel` picks N-73 and 9 dB of drive on entering PRE and restores voicing Open and 0 dB on leaving. `driveDb` is the preamp's input gain; `mix` is dry/wet; bits, rate and tone are unused.
+- `VintageProcessor` lane keys: 8 + type (PRE with CLEAN is key 0, an exact bypass). Only PRE lanes touch `Lane::preamp`; the other models never run any preamp code, so PRE costs nothing unless selected (tested: a drum model after PRE equals one after any other model). PRE does not switch a pad to the linear read (`vintageColoursRead`).
+- Works wherever vintage does: per pad (not in Export Processed) and global (each bus).
+- Every curve has unity small-signal slope, so a quiet signal keeps its level and a driven one saturates.
 
 ## DSP (`Common-Src/DSP/Preamp.hpp`)
 
@@ -29,12 +30,12 @@ Per channel: curve `s(u)` with closed-form antiderivative `F`, first-order ADAA 
 | 12 | RECT | full-wave rectifier abs(tanh), octave-up grit | DC blocker |
 | 13 | HALF | half-wave rectifier max(tanh, 0) | DC blocker, fixed +4.6 dB (it loses level by design) |
 
-Auto-gain: a trim (at most +1.7 dB) fades in as INPUT rises from 0 to +12 dB so driven levels of all types stay within about 4 dB of TAPE. `Preamp::configure` runs per block from `setSettings` (one `log2`); `process` has no allocation, lock or I/O, and states below 1e-20 flush to zero. A type change resets the states.
+Auto-gain: a trim (at most +1.7 dB) fades in as DRIVE rises from 0 to +12 dB so driven levels of all types stay within about 4 dB of TAPE. `Preamp::configure` runs at the vintage control rate, every 16 samples (one `log2`); `process` has no allocation, lock or I/O, and states below 1e-20 flush to zero. A type change resets the states.
 
 ## UI
 
-`PRE` button under the INPUT value label (`layout::preampButton`, shows the type when not CLEAN). It opens a modal two-column list (`preampMenuBox`; display order `preampSlotValue`, grouped by character; values are append-only; `InteractiveType::preampButton/preampItem` with the type value as index) in every view; a pick sends one `editSamplerParameter` gesture around `setControlValue`; any other click, the wheel (swallowed) or Escape closes it. `SamplerUiSession::preampMenu()` holds the open flag, `SamplerUiState::preampType` the type.
+The VINTAGE popup grew to 600 x 270. Model buttons are indexed by model value (`layout::vintageModelSlot` gives the display order). Choosing PRE shows 13 type buttons (`vintagePreType`, two rows of seven, grouped by character; the target is `vintageVoicing` with the type as index) and only the DRIVE and MIX knobs. The button reads `VINTAGE: PRE <type>`.
 
 ## Tests and cost
 
-`preamp` (CLEAN exactness, bounded and finite for inputs up to 100 and gains -24..+12 dB, no denormals, level spread, harmonic content, engine path, CPU), `ui-input-routing` (list, gesture), `core` (parameter ID/count). Measured in Release: 0.04-0.21 % of one core per type (48 kHz stereo).
+`preamp` (CLEAN exactness, bounded and finite, no denormals, level spread, harmonics, the vintage chain), `ui-input-routing` (PRE in the popup), `ui-geometry` (layout, model order). Measured in Release: 0.04-0.21 % of one core per type (48 kHz stereo).

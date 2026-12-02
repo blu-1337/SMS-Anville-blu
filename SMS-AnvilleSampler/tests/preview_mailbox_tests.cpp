@@ -152,7 +152,7 @@ void mainSamplePreviewParameter()
 {
     using namespace midichopper::plugin;
     check(kParameterMainSamplePreviewPosition == kParameterCaptureStorageExhausted + 1U &&
-          kParameterMainSamplePreviewPosition == 72U && kParameterPreampType == 73U && kParameterCount == 74U,
+          kParameterMainSamplePreviewPosition == 72U && kParameterCount == 73U,
           "the preview position is appended after every existing parameter");
     const auto range = parameterRange(kParameterMainSamplePreviewPosition);
     check(range.defaultValue == 0.0f && range.minimum == 0.0f && range.maximum == 2.0f,

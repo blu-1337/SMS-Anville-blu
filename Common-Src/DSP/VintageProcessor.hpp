@@ -347,6 +347,7 @@ public:
 private:
     static constexpr int kControlInterval = 16;
     static constexpr int kRackKey = 7; // keys: 0 Off, 1..6 drum voicing + 1, 7 rack
+    static constexpr int kPreKey = 8;  // 8 + PreampType (1..13); a PRE with CLEAN is key 0
 
     struct Lane {
         int key = 0;
@@ -357,9 +358,11 @@ private:
         float pending[2]{};   // wet sample n-1, still open for its BLEP correction
         float dry[2]{};       // dry delayed one sample to match the wet path
         double phase = 0.0;
+        Preamp preamp;        // PRE keys only; every other model never touches it
 
         void clear() noexcept
         {
+            preamp.reset();
             pre.clear();
             post.clear();
             previous[0] = previous[1] = held[0] = held[1] = 0.0f;
@@ -372,6 +375,8 @@ private:
     {
         if (!vintageAudible(settings))
             return 0;
+        if (vintageModel(settings) == VintageModel::pre)
+            return settings.voicing >= 0.5f ? kPreKey + static_cast<int>(settings.voicing) : 0;
         return vintageModel(settings) == VintageModel::rack12 ? kRackKey
                                                               : 1 + static_cast<int>(settings.voicing);
     }
@@ -449,6 +454,11 @@ private:
         if (lane.key == 0) {
             lane.pre.bypass();
             lane.post.bypass();
+        } else if (lane.key > kRackKey) {
+            lane.pre.bypass();
+            lane.post.bypass();
+            lane.preamp.configure(static_cast<PreampType>(lane.key - kPreKey),
+                                  std::exp2(drive_.value * (1.0f / 6.0205999f)));
         } else if (lane.key == kRackKey) {
             // Rate = 2.5 x bandwidth; the pre-filter keeps the Butterworth without tone or resonance.
             if (bus_) lane.pre.butterworth6(rateHz_ / 2.5, fs_);
@@ -468,6 +478,13 @@ private:
         if (lane.key == 0) {
             out[0] = in[0];
             out[1] = in[1];
+            return;
+        }
+        if (lane.key > kRackKey) { // PRE: drive is the preamp's input gain; no sampler stage
+            float wet[2];
+            lane.preamp.process(in[0], in[1], wet[0], wet[1]);
+            for (int c = 0; c < 2; ++c)
+                out[c] = in[c] + mix_.value * (wet[c] - in[c]);
             return;
         }
         float x[2];

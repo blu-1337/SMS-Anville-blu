@@ -10,6 +10,7 @@ Two 12-bit sampler colours for single pads or the whole mix.
 ## Models
 
 - **Off**: no processing.
+- **PRE**: a preamp saturator. Pick one of 13 types (consoles N-73, S-4KB, A-2520; TAPE; tubes TUBE, VALVE, WARM; grit GERMAN, DIODE, FUZZ; CLIP; effects RECT, HALF), then raise **Drive** and set **Mix**. It leaves the pad's read alone.
 - **GSP1200 Sampler**: drum-machine colour with a voicing row: **Sweep** (filter
   moves on each hit), **Dark**, **Mid**, **Open**, **Bright**, **Raw** (no filter).
 - **GS950 Unit**: rack-sampler colour with a steep filter and **Resonance**.

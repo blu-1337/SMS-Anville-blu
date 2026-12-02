@@ -265,10 +265,6 @@ void SamplerUiSession::acceptParameter(std::uint32_t index, float value, const T
         changed = fState.monitorGain != value;
         fState.monitorGain = value;
         break;
-    case kParameterPreampType:
-        changed = fState.preampType != value;
-        fState.preampType = value;
-        break;
     case kParameterGlobalPan:
         changed = fState.globalPan != value;
         fState.globalPan = value;
@@ -1276,20 +1272,6 @@ void SamplerUiSession::tuneNearest()
 void SamplerUiSession::toggleTuneMenu()
 {
     fAnalysis.setTuneMenu(!fAnalysis.view().tuneMenu && tuneAvailable());
-    fHost.repaintUi();
-}
-
-void SamplerUiSession::togglePreampMenu()
-{
-    fPreampMenu = !fPreampMenu;
-    fHost.repaintUi();
-}
-
-void SamplerUiSession::closePreampMenu()
-{
-    if (!fPreampMenu)
-        return;
-    fPreampMenu = false;
     fHost.repaintUi();
 }
 

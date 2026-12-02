@@ -36,7 +36,6 @@ sets the monitored input level; **OUT** sets sample playback and raw-preview
 level. Their gains are independent: OUT leaves monitoring unchanged, and IN
 leaves playback and recorded PCM unchanged. Both range from −24 to +12 dB and
 default to 0 dB. Monitor Off/On/Auto still controls whether input is audible.
-**PRE**, under IN, picks a preamp for the monitored input: CLEAN (default), consoles N-73, S-4KB, A-2520, TAPE, tubes TUBE, VALVE, WARM, grit GERMAN, DIODE, FUZZ, CLIP, or effects RECT, HALF. Raise IN to drive it. Recordings are never coloured.
 The stereo LEDs show raw input and the final output.
 
 Clean playback uses windowed-sinc resampling for Tune and sample-rate conversion,

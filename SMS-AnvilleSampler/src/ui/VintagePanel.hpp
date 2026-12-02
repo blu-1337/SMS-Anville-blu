@@ -6,6 +6,7 @@
 #include "MidichopperLayout.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -16,22 +17,38 @@ namespace layout {
 
 inline constexpr sms::ui::Rect globalVintage{994.0f, 600.0f, 222.0f, 32.0f};
 inline constexpr sms::ui::Rect padVintage{722.0f, 604.0f, 124.0f, 34.0f};
-inline constexpr sms::ui::Rect vintagePanel{300.0f, 236.0f, 520.0f, 250.0f};
-inline constexpr sms::ui::Rect vintageClose{784.0f, 244.0f, 28.0f, 24.0f};
+inline constexpr sms::ui::Rect vintagePanel{260.0f, 226.0f, 600.0f, 270.0f};
+inline constexpr sms::ui::Rect vintageClose{824.0f, 234.0f, 28.0f, 24.0f};
 
-[[nodiscard]] constexpr sms::ui::Rect vintageModel(const int index) noexcept
+/** Model buttons by model VALUE (0 Off, 1 GSP1200 Sampler, 2 GS950 Unit, 3 PRE); the display
+ * order is Off, PRE, GSP1200 Sampler, GS950 Unit. */
+inline constexpr int vintageModelCount = 4;
+[[nodiscard]] constexpr int vintageModelSlot(const int model) noexcept
 {
-    return {316.0f + static_cast<float>(index) * 164.0f, 276.0f, 156.0f, 28.0f};
+    return model == 3 ? 1 : model == 0 ? 0 : model + 1;
+}
+
+[[nodiscard]] constexpr sms::ui::Rect vintageModel(const int model) noexcept
+{
+    return {276.0f + static_cast<float>(vintageModelSlot(model)) * 146.0f, 266.0f, 138.0f, 28.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageVoicing(const int index) noexcept
 {
-    return {316.0f + static_cast<float>(index) * 82.0f, 314.0f, 76.0f, 24.0f};
+    return {276.0f + static_cast<float>(index) * 82.0f, 304.0f, 76.0f, 24.0f};
+}
+
+/** PRE types 1..13, two rows of seven in the grouped order of the old PRE list. */
+inline constexpr std::array<int, 13> vintagePreSlotType{1, 2, 3, 4, 5, 9, 12, 11, 7, 6, 8, 13, 10};
+[[nodiscard]] constexpr sms::ui::Rect vintagePreType(const int slot) noexcept
+{
+    return {276.0f + static_cast<float>(slot % 7) * 82.0f,
+            304.0f + static_cast<float>(slot / 7) * 28.0f, 76.0f, 24.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageKnob(const int index) noexcept
 {
-    return {316.0f + static_cast<float>(index) * 84.0f, 348.0f, 76.0f, 72.0f};
+    return {276.0f + static_cast<float>(index) * 84.0f, 372.0f, 76.0f, 72.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageValueLabel(const int index) noexcept
@@ -49,7 +66,7 @@ inline constexpr int kVintageKnobCount = 6;
 
 [[nodiscard]] inline const char* vintageModelName(const int model) noexcept
 {
-    return model == 1 ? "GSP1200 Sampler" : model == 2 ? "GS950 Unit" : "Off";
+    return model == 1 ? "GSP1200 Sampler" : model == 2 ? "GS950 Unit" : model == 3 ? "PRE" : "Off";
 }
 
 /** No knobs while Off; resonance belongs to the GS950 Unit. */
@@ -57,6 +74,8 @@ inline constexpr int kVintageKnobCount = 6;
                                            const int knob) noexcept
 {
     const auto model = sms::dsp::vintageModel(v);
+    if (model == sms::dsp::VintageModel::pre) // drive and mix only
+        return knob == 2 || knob == 4;
     return model != sms::dsp::VintageModel::off && knob >= 0 && knob < kVintageKnobCount &&
            (knob != 5 || model == sms::dsp::VintageModel::rack12);
 }
@@ -132,8 +151,18 @@ inline constexpr int kVintageKnobCount = 6;
 {
     if (static_cast<int>(v.model) == model)
         return v;
+    const bool wasPre = static_cast<int>(v.model) == 3;
     v.model = static_cast<float>(model);
     v.rateHz = sms::dsp::defaultRateHz(sms::dsp::vintageModel(v));
+    if (model == 3) { // PRE: a type and enough drive to hear it
+        v.voicing = 1.0f;
+        if (v.driveDb < 1.0f)
+            v.driveDb = 9.0f;
+    } else if (wasPre) { // a preamp type is not a drum voicing
+        v.voicing = sms::dsp::VintageSettings{}.voicing;
+        if (v.driveDb == 9.0f)
+            v.driveDb = 0.0f;
+    }
     return sms::dsp::sanitize(v);
 }
 
@@ -157,6 +186,10 @@ inline void vintageButtonText(char* const out, const std::size_t size,
     const int model = static_cast<int>(v.model);
     if (model == 0)
         std::snprintf(out, size, "VINTAGE: OFF");
+    else if (model == 3)
+        std::snprintf(out, size, "%s: PRE %s", pad ? "FX" : "VINTAGE",
+                      sms::dsp::kPreampLabels[static_cast<std::size_t>(std::clamp(
+                          static_cast<int>(v.voicing), 0, sms::dsp::kPreampTypeCount - 1))]);
     else
         std::snprintf(out, size, "%s: %s", pad ? "FX" : "VINTAGE", vintageModelName(model));
 }

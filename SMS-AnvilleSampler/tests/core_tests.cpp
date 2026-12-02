@@ -139,7 +139,7 @@ void stableParameterIds()
         {kParameterAnyPlaybackActive, 68U}, {kParameterMonitorGainDb, 69U},
         {kParameterGlobalReverse, 70U},
         {kParameterCaptureStorageExhausted, 71U},
-        {kParameterMainSamplePreviewPosition, 72U}, {kParameterPreampType, 73U},
+        {kParameterMainSamplePreviewPosition, 72U},
     };
     for (const auto& [parameter, expected] : identities)
         check(static_cast<std::uint32_t>(parameter) == expected,
@@ -197,7 +197,7 @@ void live_peak_meter() {
           kParameterGlobalReverse == kParameterMonitorGainDb + 1U &&
           kParameterCaptureStorageExhausted == kParameterGlobalReverse + 1U &&
           kParameterMainSamplePreviewPosition == kParameterCaptureStorageExhausted + 1U &&
-          kParameterPreampType + 1U == kParameterCount && kParameterCount == 74U,
+          kParameterMainSamplePreviewPosition + 1U == kParameterCount && kParameterCount == 73U,
           "new controls remain appended after released and hidden parameters");
 }
 

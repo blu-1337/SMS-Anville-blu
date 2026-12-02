@@ -252,6 +252,12 @@ public:
             ? static_cast<float>(1.0 - std::exp(-6.283185307179586 * 250.0 / sampleRate_)) : 0.0f;
     }
 
+    void reset() noexcept
+    {
+        left_.reset();
+        right_.reset();
+    }
+
     [[nodiscard]] bool active() const noexcept { return type_ != PreampType::clean; }
     [[nodiscard]] PreampType type() const noexcept { return type_; }
 

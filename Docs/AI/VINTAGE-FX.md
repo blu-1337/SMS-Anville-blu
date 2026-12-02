@@ -33,6 +33,10 @@ Processor: drive (level-compensated soft clip) -> bus pre-filter -> mid-tread qu
 - Pad: mixer codec **MX8** = MX7's 12 floats + the 8 fields above; MX1-MX7 decode Off. Engine `Pad` has 8 `mixerVintage*` atomics. Every path that moves whole `SampleMixerSettings` (clipboard, swap, gap collapse, split shift, undo, history imports) moves vintage like the other mixer fields; TUNE (TN1) and quick edits (QE1) edit the live settings and keep it. The UI re-sends what it decoded (MX8), so it cannot reset vintage.
 - Global: key `global_vintage` (last state, hints 0, default and garbage = Off), value `VF1;model;voicing;bits;rate;drive;tone;mix;resonance`. Not a host parameter, not undoable.
 
+## PRE model (1.3.10)
+
+Model 3 runs [PRE](PREAMP.md); `voicing` is its type.
+
 ## UI (1.2.94)
 
 - `src/ui/VintagePanel*` (layout, labels, input, rendering). `SamplerUiState::vintagePopup` is -1, a pad, or 64 (global).

@@ -4,7 +4,6 @@
 #include "DPF/Controls.hpp"
 #include "DPF/LevelMeter.hpp"
 #include "Parameters.hpp"
-#include "DSP/Preamp.hpp"
 
 #include <cstring>
 #include <algorithm>
@@ -435,49 +434,6 @@ void drawLevelFaders(const ViewRenderContext& ctx)
                    "IN");
     drawLevelFader(ctx, 1, uiLayout::outputMeter, ctx.state.outputLevels, ctx.state.outputGainDb,
                    "OUT");
-    const auto pre = uiLayout::preampButton();
-    const int type = std::clamp(static_cast<int>(std::lround(ctx.state.preampType)), 0,
-                                sms::dsp::kPreampTypeCount - 1);
-    sms::ui::dpf::drawSegment(
-        ctx.canvas, {pre.x + uiLayout::contentOffsetX, pre.y, pre.width, pre.height},
-        type == 0 ? "PRE" : sms::dsp::kPreampLabels[static_cast<std::size_t>(type)], type != 0,
-        sms::ui::dpf::theme().controlAccent, hovered(ctx, InteractiveType::preampButton));
-}
-
-void drawPreampMenu(const ViewRenderContext& ctx)
-{
-    if (!ctx.state.preampMenu)
-        return;
-    const auto& colors = sms::ui::dpf::theme();
-    const auto box = uiLayout::preampMenuBox();
-    const int current = std::clamp(static_cast<int>(std::lround(ctx.state.preampType)), 0,
-                                   sms::dsp::kPreampTypeCount - 1);
-    ctx.canvas.beginPath();
-    ctx.canvas.roundedRect(box.x, box.y, box.width, box.height, 5.0f);
-    ctx.canvas.fillColor(colors.recess);
-    ctx.canvas.fill();
-    ctx.canvas.strokeColor(colors.controlAccent);
-    ctx.canvas.strokeWidth(1.5f);
-    ctx.canvas.stroke();
-    ctx.canvas.fontFace(NANOVG_DEJAVU_SANS_TTF);
-    ctx.canvas.fontSize(11.0f);
-    ctx.canvas.textAlign(DGL_NAMESPACE::NanoVG::ALIGN_CENTER | DGL_NAMESPACE::NanoVG::ALIGN_MIDDLE);
-    for (int slot = 0; slot < uiLayout::preampItemCount; ++slot) {
-        const int item = uiLayout::preampSlotValue[static_cast<std::size_t>(slot)];
-        const auto cell = uiLayout::preampItem(slot);
-        const bool selected = item == current;
-        const bool hot = ctx.state.hoveredTarget.is(static_cast<int>(InteractiveType::preampItem)) &&
-                         ctx.state.hoveredTarget.index == item;
-        if (selected || hot) {
-            ctx.canvas.beginPath();
-            ctx.canvas.roundedRect(cell.x + 1.0f, cell.y + 1.0f, cell.width - 2.0f, cell.height - 2.0f, 4.0f);
-            ctx.canvas.fillColor(colors.controlAccent.withAlpha(selected ? 0.35f : 0.18f));
-            ctx.canvas.fill();
-        }
-        ctx.canvas.fillColor(selected ? colors.controlAccent : colors.contentPrimary);
-        text(ctx, cell.x + cell.width * 0.5f, cell.y + cell.height * 0.5f,
-             sms::dsp::kPreampLabels[static_cast<std::size_t>(item)], nullptr);
-    }
 }
 
 } // namespace midichopper::ui::rendering

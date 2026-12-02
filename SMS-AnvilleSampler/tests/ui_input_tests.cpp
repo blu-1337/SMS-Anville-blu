@@ -788,6 +788,38 @@ void gspLinkage()
           std::string::npos, "while global GSP is on, a pad button only says why");
 }
 
+// PRE lives in the vintage popup: a model button, 13 type buttons, DRIVE and MIX only.
+void vintagePre()
+{
+    const auto decoded = [](const std::string& value) {
+        sms::dsp::VintageSettings v;
+        check(sms::state::decodeVintageSettings(value.c_str(), v), "VF1 payload decodes");
+        return v;
+    };
+    for (const bool global : {false, true}) {
+        Fixture e;
+        if (global)
+            e.session.openVintage(64);
+        else {
+            e.readyEditor();
+            e.click(center(layout::padVintage));
+        }
+        e.states.clear();
+        e.click(center(layout::vintageModel(3)));
+        check(e.states.size() == 1U && decoded(e.states.back().second).model == 3.0f &&
+                  decoded(e.states.back().second).voicing == 1.0f && decoded(e.states.back().second).driveDb == 9.0f,
+              "the PRE model starts on N-73 with some drive");
+        e.click(center(layout::vintagePreType(7))); // slot 7 = WARM (type 11)
+        check(e.states.size() == 2U && decoded(e.states.back().second).voicing == 11.0f,
+              "a PRE type click sends one write with the type");
+        e.click(center(layout::vintageKnob(0)));
+        check(e.states.size() == 2U, "PRE has no BITS knob");
+        e.click(center(layout::vintageModel(1)));
+        check(decoded(e.states.back().second).model == 1.0f && decoded(e.states.back().second).voicing == 3.0f,
+              "leaving PRE restores a drum voicing");
+    }
+}
+
 // Vintage FX popup: one at a time, modal; model/voicing clicks and knob gestures send one
 // VF1 write each (one undo step in the plug-in); global edits persist as global_vintage.
 void vintagePopup()
@@ -889,52 +921,6 @@ void vintagePopup()
           "no global vintage button while ARMED");
 }
 
-// PRE: a button under the INPUT fader opens a modal type list in every view; a pick is one
-// host gesture; any other click or Escape only closes it.
-void preampMenu()
-{
-    const auto pre = center(layout::preampButton());
-    for (const bool editor : {false, true}) {
-        Fixture f;
-        if (editor)
-            f.readyEditor();
-        f.gestures.clear();
-        f.parameters.clear();
-        check(f.session.state().preampType == 0.0f, "a new instance starts on CLEAN");
-        f.click(pre);
-        check(f.session.preampMenu() && f.parameters.empty(), "PRE opens the list without changing anything");
-        f.click(center(layout::preampItem(4)));
-        check(!f.session.preampMenu() && f.session.state().preampType == 4.0f &&
-                  f.parameters.size() == 1U && f.parameters[0] == std::pair<std::uint32_t, float>{kParameterPreampType, 4.0f} &&
-                  f.gestures.size() == 2U && f.gestures[0] == std::pair<std::uint32_t, bool>{kParameterPreampType, true} &&
-                  f.gestures[1] == std::pair<std::uint32_t, bool>{kParameterPreampType, false},
-              "picking a type is one balanced host gesture");
-        f.click(pre);
-        f.click(center(layout::preampItem(0)));
-        check(f.session.state().preampType == 0.0f && f.parameters.back().second == 0.0f, "CLEAN is the first entry");
-        f.parameters.clear();
-        f.click(pre);
-        f.click({600.0f, 300.0f});
-        check(!f.session.preampMenu() && f.parameters.empty(), "an outside click only closes the list");
-        f.click(pre);
-        f.click(pre);
-        check(!f.session.preampMenu(), "PRE toggles the list");
-        f.click(pre);
-        check(f.input.keyboard(InputKey::escape, true) && !f.session.preampMenu() && f.parameters.empty(),
-              "Escape closes the list");
-        f.click(pre);
-        check(f.input.scroll(center(layout::levelFader(0)), 1.0f, false, false) && f.parameters.empty(),
-              "the open list swallows the wheel");
-        f.click(pre);
-    }
-    for (int item = 0; item < layout::preampItemCount; ++item) {
-        const auto cell = layout::preampItem(item);
-        check(cell.height > 0.0f && cell.x + cell.width <= static_cast<float>(layout::canvasWidth) &&
-                  cell.y >= 0.0f && cell.y + cell.height <= static_cast<float>(layout::canvasHeight),
-              "every PRE entry sits inside the window");
-    }
-}
-
 void donateClicks()
 {
     const std::vector<std::string> once{
@@ -981,7 +967,7 @@ void donateClicks()
 
 int main()
 {
-    preampMenu();
+    vintagePre();
     donateClicks();
     gspLinkage();
     vintagePopup();

@@ -191,7 +191,6 @@ void PluginControls::applySettings(
     settings.baseNote = static_cast<std::uint8_t>(clampedParameter(kParameterBaseMidiNote));
     settings.gain = decibelsToGain(effectiveGlobalParameter(kParameterOutputGainDb, globalSettings));
     settings.monitorGain = decibelsToGain(clampedParameter(kParameterMonitorGainDb));
-    settings.preampType = clampedParameter(kParameterPreampType);
     settings.pan = effectiveGlobalParameter(kParameterGlobalPan, globalSettings);
     settings.tuneSemitones = effectiveGlobalParameter(kParameterGlobalTuneSemitones, globalSettings);
     settings.lowpass = effectiveGlobalParameter(kParameterGlobalLowpass, globalSettings);

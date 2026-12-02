@@ -7,7 +7,6 @@
 #include "DSP/SampleMixerSettings.hpp"
 #include "DSP/SamplePlaybackSettings.hpp"
 #include "DSP/StreamingDownsampler.hpp"
-#include "DSP/Preamp.hpp"
 #include "DSP/VintageProcessor.hpp"
 
 #include <array>
@@ -70,7 +69,6 @@ struct EngineSettings {
     float dirty = 0.0f;
     std::uint8_t maxVoices = 1U;
     bool reverse = false; // master orientation combines with each pad's direction
-    float preampType = 0.0f; // sms::dsp::PreampType on the monitored input; 0 = CLEAN
 };
 
 struct PadMetadata {
@@ -657,7 +655,6 @@ private:
     double sourcePreviewFrame_ = 0.0;
     // Global vintage: a seqlock of 8 floats (VintageSettings order); writers hold the mutex.
     std::array<sms::dsp::VintageProcessor, 1U + sms::dsp::kAuxOutputCount> busVintage_{};
-    sms::dsp::Preamp preamp_; // monitored input only; CLEAN leaves it untouched
     std::array<std::atomic<float>, 8> globalVintageValues_{};
     std::atomic<std::uint32_t> globalVintageSequence_{0U};
     mutable std::mutex globalVintageMutex_;

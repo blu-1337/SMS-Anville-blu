@@ -63,7 +63,7 @@ void drawVintagePanel(const ViewRenderContext& ctx)
     segment(ctx, uiLayout::vintageClose, "X", false, InteractiveType::vintageClose, 0);
 
     const int model = static_cast<int>(settings.model);
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < uiLayout::vintageModelCount; ++i)
         segment(ctx, uiLayout::vintageModel(i), vintageModelName(i), model == i,
                 InteractiveType::vintageModel, i);
     if (model == 0) {
@@ -76,6 +76,14 @@ void drawVintagePanel(const ViewRenderContext& ctx)
         for (int i = 0; i < sms::dsp::kVintageVoicingCount; ++i)
             segment(ctx, uiLayout::vintageVoicing(i), voicings[i],
                     static_cast<int>(settings.voicing) == i, InteractiveType::vintageVoicing, i);
+    }
+    if (model == 3) {
+        for (int slot = 0; slot < static_cast<int>(uiLayout::vintagePreSlotType.size()); ++slot) {
+            const int type = uiLayout::vintagePreSlotType[static_cast<std::size_t>(slot)];
+            segment(ctx, uiLayout::vintagePreType(slot),
+                    sms::dsp::kPreampLabels[static_cast<std::size_t>(type)],
+                    static_cast<int>(settings.voicing) == type, InteractiveType::vintageVoicing, type);
+        }
     }
     constexpr const char* names[]{"BITS", "RATE", "DRIVE", "TONE", "MIX", "RESONANCE"};
     for (int knob = 0; knob < kVintageKnobCount; ++knob) {

@@ -774,7 +774,7 @@ void vintageMixerCodec()
     sms::dsp::SampleMixerSettings clamped;
     check(midichopper::plugin::decodeMixerSettings(
               "MX8;0;0;0;0;0;0;0;0;1;0;0;0;7;-3;40;100;99;-9;3;-1", clamped) &&
-              clamped.vintage.model == 2.0f && clamped.vintage.voicing == 0.0f &&
+              clamped.vintage.model == 3.0f && clamped.vintage.voicing == 0.0f &&
               clamped.vintage.bits == 16.0f && clamped.vintage.rateHz == 4000.0f &&
               clamped.vintage.driveDb == 24.0f && clamped.vintage.toneOctaves == -2.0f &&
               clamped.vintage.mix == 1.0f && clamped.vintage.resonance == 0.0f,

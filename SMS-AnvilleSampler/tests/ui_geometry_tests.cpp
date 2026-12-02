@@ -3134,7 +3134,7 @@ void vintageGeometryAndMapping()
     entropyKnobGeometry(apart, within);
 
     std::vector<sms::ui::Rect> controls{layout::vintageClose};
-    for (int i = 0; i < 3; ++i) controls.push_back(layout::vintageModel(i));
+    for (int i = 0; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageModel(i));
     for (int i = 0; i < 6; ++i) controls.push_back(layout::vintageVoicing(i));
     for (int i = 0; i < 6; ++i) controls.push_back(layout::vintageKnob(i));
     check(within(layout::vintagePanel, layout::mainPanel), "vintage popup stays inside the main panel");
@@ -3145,6 +3145,37 @@ void vintageGeometryAndMapping()
     }
     for (int i = 0; i < 6; ++i)
         check(within(layout::vintageValueLabel(i), layout::vintageKnob(i)), "value label under its knob");
+    // PRE: its 13 type buttons replace the voicing row, stay in the popup and clear the knobs.
+    for (int slot = 0; slot < 13; ++slot) {
+        const auto cell = layout::vintagePreType(slot);
+        check(within(cell, layout::vintagePanel) && apart(cell, layout::vintageClose), "PRE type inside the popup");
+        for (int i = 0; i < layout::vintageModelCount; ++i)
+            check(apart(cell, layout::vintageModel(i)), "PRE type clear of the model row");
+        for (int i = 0; i < 6; ++i)
+            check(apart(cell, layout::vintageKnob(i)), "PRE type clear of the knobs");
+        for (int other = slot + 1; other < 13; ++other)
+            check(apart(cell, layout::vintagePreType(other)), "PRE types do not overlap");
+    }
+    check(layout::vintageModelSlot(0) == 0 && layout::vintageModelSlot(3) == 1 &&
+              layout::vintageModelSlot(1) == 2 && layout::vintageModelSlot(2) == 3,
+          "the model list reads Off, PRE, GSP1200 Sampler, GS950 Unit");
+    sms::dsp::VintageSettings pre;
+    pre.model = 3.0f;
+    for (int knob = 0; knob < kVintageKnobCount; ++knob)
+        check(vintageKnobShown(pre, knob) == (knob == 2 || knob == 4), "PRE shows only DRIVE and MIX");
+    const auto entered = vintageWithModel(sms::dsp::VintageSettings{1.0f}, 3);
+    check(entered.model == 3.0f && entered.voicing == 1.0f && entered.driveDb == 9.0f,
+          "choosing PRE picks a type and some drive");
+    const auto left = vintageWithModel(entered, 1);
+    check(left.model == 1.0f && left.voicing == 3.0f && left.driveDb == 0.0f &&
+              left.rateHz == sms::dsp::kVintageDrumRateHz,
+          "leaving PRE restores a drum voicing and no drive");
+    pre.voicing = 13.0f;
+    check(sms::dsp::sanitize(pre).voicing == 13.0f && sms::dsp::sanitize(vintageWithModel(pre, 1)).voicing == 3.0f,
+          "a PRE type up to 13 survives sanitising; other models clamp to a voicing");
+    char preLabel[48];
+    vintageButtonText(preLabel, sizeof(preLabel), entered, false);
+    check(std::string(preLabel) == "VINTAGE: PRE N-73", "PRE shows its type on the button");
 
     sms::dsp::VintageSettings drum;
     drum.model = 1.0f;

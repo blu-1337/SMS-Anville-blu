@@ -200,7 +200,7 @@ void PlaybackVoice::configureVintage(const sms::dsp::VintageSettings& settings,
         fresh = true;
     }
     vintage_.setTarget(settings, fresh);
-    readTarget_ = sms::dsp::vintageAudible(settings) ? 1.0f : 0.0f;
+    readTarget_ = sms::dsp::vintageColoursRead(settings) ? 1.0f : 0.0f; // PRE keeps the clean read
     if (fresh)
         readBlend_ = readTarget_;
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DSP/Preamp.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -7,7 +9,8 @@ namespace sms::dsp {
 
 /** Vintage 12-bit colour (Docs/AI/VINTAGE-FX.md). UI names: drum12 = "GSP1200 Sampler",
  * rack12 = "GS950 Unit". Values are floats so codecs and atomics stay uniform. */
-enum class VintageModel : int { off = 0, drum12 = 1, rack12 = 2 };
+/** pre (1.3.10) is appended so saved values stay valid; the UI lists it right after Off. */
+enum class VintageModel : int { off = 0, drum12 = 1, rack12 = 2, pre = 3 };
 /** Drum-model output filter; ignored by the rack model. */
 enum class VintageVoicing : int { sweep = 0, dark = 1, mid = 2, open = 3, bright = 4, raw = 5 };
 
@@ -23,7 +26,7 @@ inline constexpr int kVintageVoicingCount = 6;
 
 struct VintageSettings {
     float model = 0.0f;      // VintageModel
-    float voicing = 3.0f;    // VintageVoicing, default Open
+    float voicing = 3.0f;    // VintageVoicing, default Open; for the PRE model a PreampType
     float bits = 12.0f;      // 4..16, fractional while smoothing
     float rateHz = kVintageDrumRateHz;
     float driveDb = 0.0f;    // 0..24
@@ -56,9 +59,10 @@ struct VintageSettings {
     const auto finiteOr = [](const float candidate, const float fallback) noexcept {
         return std::isfinite(candidate) ? candidate : fallback;
     };
-    value.model = std::clamp(std::round(finiteOr(value.model, defaults.model)), 0.0f, 2.0f);
+    value.model = std::clamp(std::round(finiteOr(value.model, defaults.model)), 0.0f, 3.0f);
     value.voicing = std::clamp(std::round(finiteOr(value.voicing, defaults.voicing)), 0.0f,
-                               static_cast<float>(kVintageVoicingCount - 1));
+                               static_cast<float>(value.model == 3.0f ? kPreampTypeCount - 1
+                                                                       : kVintageVoicingCount - 1));
     value.bits = std::clamp(finiteOr(value.bits, defaults.bits),
                             kVintageMinimumBits, kVintageMaximumBits);
     value.rateHz = std::clamp(finiteOr(value.rateHz, defaults.rateHz),
@@ -70,6 +74,12 @@ struct VintageSettings {
     value.mix = std::clamp(finiteOr(value.mix, defaults.mix), 0.0f, 1.0f);
     value.resonance = std::clamp(finiteOr(value.resonance, defaults.resonance), 0.0f, 1.0f);
     return value;
+}
+
+/** The models that recolour a pad's read (linear read, GSP drop/repeat); PRE only saturates. */
+[[nodiscard]] inline bool vintageColoursRead(const VintageSettings& settings) noexcept
+{
+    return settings.model >= 0.5f && settings.model < 2.5f && settings.mix > 0.0f;
 }
 
 /** True when the processor can produce anything but the dry input. */

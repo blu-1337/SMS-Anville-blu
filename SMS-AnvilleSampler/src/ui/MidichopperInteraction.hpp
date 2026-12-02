@@ -123,8 +123,6 @@ enum class InteractiveType : int {
     vintageKnob,
     vintageValueLabel,
     donateButton, // header, right of the menu button
-    preampButton, // under the INPUT fader
-    preampItem,   // index = PreampType
 };
 
 class PadPressTracker {
@@ -537,7 +535,6 @@ struct InteractionContext {
     int dropdown = 0; // open Sample Editor list: 0 none, 1 CHOKE, 2 OUT
     bool tuneEnabled = false; // header TUNE and its caret have a note to work with
     bool tuneMenu = false;    // the note list under TUNE is open
-    bool preampMenu = false;  // the PRE type list is open
     int vintagePopup = -1;    // open vintage FX popup target, -1 closed
     sms::dsp::VintageSettings vintageSettings{}; // the popup target's settings
     std::span<const plugin::MainSampleSlice> mainSampleSlices;
@@ -704,23 +701,19 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         return sms::ui::kNoInteractiveTarget;
     }
 
-    if (context.preampMenu) { // modal: everything else only closes it
-        for (int item = 0; item < uiLayout::preampItemCount; ++item)
-            if (uiLayout::preampItem(item).contains(point))
-                return target(InteractiveType::preampItem, uiLayout::preampSlotValue[static_cast<std::size_t>(item)]);
-        if (uiLayout::preampButton().contains(point))
-            return target(InteractiveType::preampButton);
-        return sms::ui::kNoInteractiveTarget;
-    }
-
     if (context.vintagePopup >= 0) { // modal: outside it there is no target
         if (!uiLayout::vintagePanel.contains(point))
             return sms::ui::kNoInteractiveTarget;
         if (uiLayout::vintageClose.contains(point))
             return target(InteractiveType::vintageClose);
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < uiLayout::vintageModelCount; ++i)
             if (uiLayout::vintageModel(i).contains(point))
                 return target(InteractiveType::vintageModel, i);
+        if (static_cast<int>(context.vintageSettings.model) == 3)
+            for (int slot = 0; slot < static_cast<int>(uiLayout::vintagePreSlotType.size()); ++slot)
+                if (uiLayout::vintagePreType(slot).contains(point))
+                    return target(InteractiveType::vintageVoicing,
+                                  uiLayout::vintagePreSlotType[static_cast<std::size_t>(slot)]);
         if (static_cast<int>(context.vintageSettings.model) == 1)
             for (int i = 0; i < sms::dsp::kVintageVoicingCount; ++i)
                 if (uiLayout::vintageVoicing(i).contains(point))
@@ -826,8 +819,6 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
     if (context.tuneEnabled && uiLayout::tuneDropdown.contains(point))
         return target(InteractiveType::tuneDropdown);
 
-    if (uiLayout::preampButton().contains(point))
-        return target(InteractiveType::preampButton);
     for (int level = 0; level < 2; ++level) {
         if (uiLayout::levelValueLabel(level).contains(point))
             return target(InteractiveType::levelValueLabel, level);

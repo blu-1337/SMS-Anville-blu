@@ -1,5 +1,5 @@
-#include "SamplerEngine.hpp"
 #include "DSP/Preamp.hpp"
+#include "DSP/VintageProcessor.hpp"
 
 #include <bit>
 #include <chrono>
@@ -184,35 +184,69 @@ void cpuPerType()
     }
 }
 
-void engineMonitorPath()
+void insideVintage()
 {
-    using namespace midichopper;
-    const auto run = [](const float type, const float gain) {
-        SamplerEngine engine(48000.0, 0.1);
-        auto settings = engine.settings();
-        settings.monitorInput = true;
-        settings.monitorGain = gain;
-        settings.preampType = type;
-        engine.setSettings(settings);
-        std::vector<float> in(2048), out(2048), outR(2048), inR(2048);
-        for (std::size_t i = 0U; i < in.size(); ++i)
-            in[i] = inR[i] = 0.5f * std::sin(0.03f * static_cast<float>(i));
-        engine.process(in.data(), inR.data(), out.data(), outR.data(), static_cast<std::uint32_t>(in.size()));
-        return std::pair{in, out};
+    using sms::dsp::VintageModel;
+    using sms::dsp::VintageProcessor;
+    using sms::dsp::VintageSettings;
+    const auto run = [](const VintageSettings& settings, const float amplitude) {
+        VintageProcessor processor;
+        processor.prepare(kRate);
+        processor.setTarget(settings, true);
+        std::vector<float> out;
+        for (unsigned i = 0U; i < 20000U; ++i) {
+            const auto x = static_cast<float>(amplitude * std::sin(0.03 * static_cast<double>(i)));
+            float l = x, r = -x;
+            processor.process(l, r);
+            check(std::isfinite(l) && std::isfinite(r), "PRE inside VINTAGE stays finite");
+            out.push_back(l);
+        }
+        return std::pair{out, processor.bypassed()};
     };
-    const auto [in, clean] = run(0.0f, 0.5f);
-    for (std::size_t i = 0U; i < in.size(); ++i)
-        check(clean[i] == in[i] * 0.5f, "CLEAN monitoring is exactly input times INPUT gain");
-    const auto [in2, driven] = run(4.0f, 4.0f);
+    VintageSettings pre;
+    pre.model = 3.0f;
+    pre.voicing = 0.0f; // PRE with CLEAN is an exact bypass
+    const auto [bypassed, isBypassed] = run(pre, 0.5f);
+    check(isBypassed, "PRE with CLEAN bypasses the vintage processor");
+    for (unsigned i = 0U; i < bypassed.size(); ++i)
+        check(bypassed[i] == static_cast<float>(0.5 * std::sin(0.03 * static_cast<double>(i))),
+              "PRE with CLEAN leaves the signal bit for bit");
+    pre.voicing = 5.0f; // TUBE
+    pre.driveDb = 12.0f;
+    const auto [driven, drivenBypassed] = run(pre, 0.5f);
     bool differs = false;
-    for (std::size_t i = 0U; i < in2.size(); ++i) {
-        check(std::isfinite(driven[i]) && std::abs(driven[i]) < 2.0f, "driven monitor stays bounded");
-        differs = differs || std::abs(driven[i] - in2[i] * 4.0f) > 0.05f;
+    float peak = 0.0f;
+    for (unsigned i = 0U; i < driven.size(); ++i) {
+        differs = differs || std::abs(driven[i] - static_cast<float>(0.5 * std::sin(0.03 * static_cast<double>(i)))) > 0.05f;
+        peak = std::max(peak, std::abs(driven[i]));
     }
-    check(differs, "TAPE drive changes the monitored signal");
-    const auto [in3, backToClean] = run(0.0f, 4.0f);
-    for (std::size_t i = 0U; i < in3.size(); ++i)
-        check(backToClean[i] == in3[i] * 4.0f, "CLEAN stays exact at high INPUT gain");
+    check(!drivenBypassed && differs && peak < 2.0f, "PRE TUBE saturates inside the vintage chain, bounded");
+    pre.mix = 0.0f;
+    check(run(pre, 0.5f).second, "PRE with Mix 0 is an exact bypass");
+    // Not PRE: the vintage models never touch the preamp. A drum model reached from PRE sounds
+    // exactly like the same drum model reached from another model.
+    VintageSettings drum;
+    drum.model = 1.0f;
+    drum.driveDb = 6.0f;
+    const auto from = [&](const VintageSettings& before) {
+        VintageProcessor processor;
+        processor.prepare(kRate);
+        processor.setTarget(before, true);
+        processor.setTarget(drum, true);
+        std::vector<float> out;
+        for (unsigned i = 0U; i < 20000U; ++i) {
+            const auto x = static_cast<float>(0.4 * std::sin(0.03 * static_cast<double>(i)));
+            float l = x, r = -x;
+            processor.process(l, r);
+            out.push_back(l);
+        }
+        return out;
+    };
+    auto other = drum;
+    other.model = 2.0f;
+    other.mix = 0.0f;
+    pre.mix = 0.0f;
+    check(from(pre) == from(other), "a drum model after PRE is bit-identical to one after another model");
 }
 } // namespace
 
@@ -222,7 +256,7 @@ int main()
     boundedAndFinite();
     levelsStayClose();
     drivenSignalGainsHarmonics();
-    engineMonitorPath();
+    insideVintage();
     cpuPerType();
     std::cout << "Preamp tests passed\n";
 }

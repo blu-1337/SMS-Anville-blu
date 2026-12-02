@@ -46,7 +46,6 @@ SamplerEngine::SamplerEngine(double sampleRate, double maxRecordSeconds)
     setSettings(settings_);
     setGlobalVintage({});
     for (auto& bus : busVintage_) bus.prepare(sample_rate_, true);
-    preamp_.prepare(sample_rate_);
 }
 
 void SamplerEngine::setSampleRate(double sampleRate) {
@@ -142,7 +141,6 @@ void SamplerEngine::setSampleRate(double sampleRate) {
     resetCaptureTarget(settings_.armed);
     setSettings(settings_);
     for (auto& bus : busVintage_) bus.prepare(sample_rate_, true);
-    preamp_.prepare(sample_rate_);
 }
 
 void SamplerEngine::reset() noexcept {
@@ -193,7 +191,6 @@ void SamplerEngine::setSettings(const EngineSettings& s) noexcept {
     settings_.gain = std::max(std::isfinite(settings_.gain) ? settings_.gain : 1.0f, 0.0f);
     settings_.monitorGain = std::max(
         std::isfinite(settings_.monitorGain) ? settings_.monitorGain : 1.0f, 0.0f);
-    preamp_.configure(sms::dsp::preampTypeFromValue(settings_.preampType), settings_.monitorGain);
     settings_.pan = std::clamp(std::isfinite(settings_.pan) ? settings_.pan : 0.0f,
                                -1.0f, 1.0f);
     settings_.tuneSemitones = std::clamp(
@@ -993,18 +990,10 @@ void SamplerEngine::process(const float* inputLeft, const float* inputRight,
         }
         mixChopPreview(outL, outR);
         mixSourcePreview(outL, outR);
-        float monitorL = 0.0f;
-        float monitorR = 0.0f;
-        if (settings_.monitorInput) {
-            if (preamp_.active()) {
-                preamp_.process(inL, inR, monitorL, monitorR);
-            } else {
-                monitorL = inL * settings_.monitorGain;
-                monitorR = inR * settings_.monitorGain;
-            }
-        }
-        outputLeft[frame] = outL * settings_.gain + monitorL;
-        outputRight[frame] = outR * settings_.gain + monitorR;
+        outputLeft[frame] = outL * settings_.gain +
+            (settings_.monitorInput ? inL * settings_.monitorGain : 0.0f);
+        outputRight[frame] = outR * settings_.gain +
+            (settings_.monitorInput ? inR * settings_.monitorGain : 0.0f);
         if (ringCapacityFrames_) {
             const auto ri = static_cast<std::size_t>(ringWritePosition_) * 2U;
             ring_[ri] = inL; ring_[ri + 1U] = inR;

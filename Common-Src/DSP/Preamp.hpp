@@ -10,11 +10,11 @@ namespace sms::dsp {
 /** Monitor preamp (Docs/AI/PREAMP.md). Original waveshapers, not ports: every stage is a smooth
  * or piecewise static curve with a closed-form antiderivative, evaluated with first-order
  * anti-derivative anti-aliasing (ADAA). Display names are generic on purpose. */
-enum class PreampType : int { clean = 0, n73, s4kb, a2520, tape, tube, fuzz, diode };
-inline constexpr int kPreampTypeCount = 8;
+enum class PreampType : int { clean = 0, n73, s4kb, a2520, tape, tube, fuzz, diode, clip, valve, german, warm, rect, half };
+inline constexpr int kPreampTypeCount = 14; // new types are appended: saved indices stay valid
 
 inline constexpr std::array<const char*, kPreampTypeCount> kPreampLabels{
-    "CLEAN", "N-73", "S-4KB", "A-2520", "TAPE", "TUBE", "FUZZ", "DIODE"};
+    "CLEAN", "N-73", "S-4KB", "A-2520", "TAPE", "TUBE", "FUZZ", "DIODE", "CLIP", "VALVE", "GERMAN", "WARM", "RECT", "HALF"};
 
 [[nodiscard]] inline PreampType preampTypeFromValue(const float value) noexcept
 {
@@ -89,6 +89,46 @@ template <int Bias1000>
     return {-c * (1.0f - e), -c * u + c * c * (e - 1.0f)};
 }
 
+// CLIP: symmetric clipper, linear to 0.5, quadratic soft knee, hard ceiling at 1.
+[[nodiscard]] inline Curve clipCurve(const float u) noexcept
+{
+    constexpr float knee = 0.5f;
+    constexpr float ceiling = 1.0f;
+    constexpr float end = 2.0f * ceiling - knee; // the knee meets the ceiling here
+    constexpr float span = 4.0f * (ceiling - knee);
+    const float a = std::abs(u);
+    const float sign = u < 0.0f ? -1.0f : 1.0f;
+    if (a <= knee)
+        return {u, 0.5f * u * u};
+    if (a < end) {
+        const float d = a - knee;
+        return {sign * (a - d * d / span), 0.5f * a * a - d * d * d / (3.0f * span)};
+    }
+    constexpr float areaAtEnd = 0.5f * end * end - (end - knee) * (end - knee) * (end - knee) / (3.0f * span);
+    return {sign * ceiling, areaAtEnd + ceiling * (a - end)};
+}
+
+// VALVE: biased algebraic curve (slower, brighter saturation than TUBE's tanh, less bias).
+[[nodiscard]] inline Curve valveCurve(const float u) noexcept
+{
+    constexpr float a = 0.3f;
+    const float r0 = std::sqrt(1.0f + a * a);
+    const float slope = 1.0f / (r0 * r0 * r0);
+    const float r = std::sqrt(1.0f + (u + a) * (u + a));
+    return {((u + a) / r - a / r0) / slope, (r - u * (a / r0)) / slope};
+}
+
+// RECT: full-wave rectifier |tanh(u)| (octave-up grit); HALF: half-wave max(tanh(u), 0).
+[[nodiscard]] inline Curve rectCurve(const float u) noexcept
+{
+    return {std::abs(std::tanh(u)), logCosh(u)};
+}
+
+[[nodiscard]] inline Curve halfCurve(const float u) noexcept
+{
+    return u > 0.0f ? Curve{std::tanh(u), logCosh(u)} : Curve{0.0f, 0.0f};
+}
+
 template <typename Shape>
 [[nodiscard]] inline float adaa(const Shape& shape, const float u, float& previousU,
                                 float& previousArea, bool& primed) noexcept
@@ -114,11 +154,12 @@ template <typename Shape>
 /** One channel: drive curve, optional DC blocker and a tone one-pole. */
 class PreampChannel {
 public:
-    void reset() noexcept { previousU_ = previousArea_ = dcIn_ = dcOut_ = tone_ = 0.0f; primed_ = false; }
+    void reset() noexcept { previousU_ = previousArea_ = dcIn_ = dcOut_ = tone_ = body_ = 0.0f; primed_ = false; }
 
     /** `input` already includes the INPUT gain; `headroom` scales the curve's knee. */
     [[nodiscard]] float process(const PreampType type, const float input, const float headroom,
-                                const float toneCoefficient, const float makeup) noexcept
+                                const float toneCoefficient, const float makeup,
+                                const float bodyCoefficient = 0.0f) noexcept
     {
         using namespace preamp_detail;
         const float u = input / headroom;
@@ -132,6 +173,12 @@ public:
         case PreampType::tube: y = adaa(biasedTanh<550>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::fuzz: y = adaa(fuzzCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::diode: y = adaa(diodeCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
+        case PreampType::clip: y = adaa(clipCurve, u, previousU_, previousArea_, primed_); break;
+        case PreampType::valve: y = adaa(valveCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
+        case PreampType::german: y = adaa(biasedTanh<350>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
+        case PreampType::warm: y = adaa(biasedTanh<300>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
+        case PreampType::rect: y = adaa(rectCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
+        case PreampType::half: y = adaa(halfCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::clean: return input;
         }
         y *= headroom * makeup;
@@ -140,6 +187,11 @@ public:
             dcIn_ = y;
             dcOut_ = std::abs(out) < 1.0e-20f ? 0.0f : out;
             y = dcOut_;
+        }
+        if (bodyCoefficient > 0.0f) { // WARM: low-mid shelf, +25 % of the band below ~250 Hz
+            body_ += bodyCoefficient * (y - body_);
+            if (std::abs(body_) < 1.0e-20f) body_ = 0.0f;
+            y = (y + 0.25f * body_) * 0.89f; // net about unity around 200 Hz, a little less above
         }
         if (toneCoefficient > 0.0f) { // TAPE and FUZZ lose treble
             tone_ += toneCoefficient * (y - tone_);
@@ -155,6 +207,7 @@ private:
     float dcIn_ = 0.0f;
     float dcOut_ = 0.0f;
     float tone_ = 0.0f;
+    float body_ = 0.0f;
     bool primed_ = false;
 };
 
@@ -179,12 +232,24 @@ public:
         headroom_ = type_ == PreampType::a2520 ? 1.5f : 1.0f;
         // Auto-gain: the more INPUT pushes past 0 dB, the more the output is trimmed back.
         const float drive = std::clamp(std::log2(std::max(gain, 1.0e-3f)) * (1.0f / 2.0f), 0.0f, 1.0f);
-        const float trim = type_ == PreampType::fuzz ? 1.12f : type_ == PreampType::diode ? 1.22f
-            : type_ == PreampType::s4kb ? 1.1f : 1.0f;
-        makeup_ = 1.0f + (trim - 1.0f) * drive;
-        const double cutoff = type_ == PreampType::tape ? 14000.0 : type_ == PreampType::fuzz ? 8000.0 : 0.0;
+        float trim = 1.0f;
+        double cutoff = 0.0;
+        switch (type_) {
+        case PreampType::fuzz: trim = 1.12f; cutoff = 8000.0; break;
+        case PreampType::diode: trim = 1.22f; break;
+        case PreampType::s4kb: trim = 1.1f; break;
+        case PreampType::tape: cutoff = 14000.0; break;
+        case PreampType::german: trim = 1.12f; cutoff = 6500.0; break;
+        case PreampType::warm: cutoff = 5000.0; break;
+        case PreampType::rect: break;
+        case PreampType::half: trim = 1.7f; break;
+        default: break;
+        }
+        makeup_ = type_ == PreampType::half ? trim : 1.0f + (trim - 1.0f) * drive; // HALF always loses 5 dB
         tone_ = cutoff > 0.0
             ? static_cast<float>(1.0 - std::exp(-6.283185307179586 * cutoff / sampleRate_)) : 0.0f;
+        bodyCoefficient_ = type_ == PreampType::warm
+            ? static_cast<float>(1.0 - std::exp(-6.283185307179586 * 250.0 / sampleRate_)) : 0.0f;
     }
 
     [[nodiscard]] bool active() const noexcept { return type_ != PreampType::clean; }
@@ -192,8 +257,8 @@ public:
 
     void process(const float inL, const float inR, float& outL, float& outR) noexcept
     {
-        outL = left_.process(type_, inL * gain_, headroom_, tone_, makeup_);
-        outR = right_.process(type_, inR * gain_, headroom_, tone_, makeup_);
+        outL = left_.process(type_, inL * gain_, headroom_, tone_, makeup_, bodyCoefficient_);
+        outR = right_.process(type_, inR * gain_, headroom_, tone_, makeup_, bodyCoefficient_);
     }
 
 private:
@@ -204,6 +269,7 @@ private:
     float headroom_ = 1.0f;
     float makeup_ = 1.0f;
     float tone_ = 0.0f;
+    float bodyCoefficient_ = 0.0f;
     double sampleRate_ = 48000.0;
 };
 

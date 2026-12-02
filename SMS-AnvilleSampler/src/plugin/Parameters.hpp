@@ -54,7 +54,7 @@ enum Parameter : std::uint32_t {
     kParameterGlobalReverse,
     kParameterCaptureStorageExhausted,
     kParameterMainSamplePreviewPosition,
-    kParameterPreampType, // 0 = CLEAN (default), 1..7 = preamp flavours on the monitored input
+    kParameterPreampType, // 0 = CLEAN (default), 1..13 = preamp flavours on the monitored input
     kParameterCount,
 };
 
@@ -109,7 +109,7 @@ inline constexpr ParameterRange globalPan{0.0f, -1.0f, 1.0f};
 inline constexpr ParameterRange globalTuneSemitones{0.0f, -24.0f, 24.0f};
 inline constexpr ParameterRange filterAmount{0.0f, 0.0f, 1.0f};
 inline constexpr ParameterRange filterSlope{0.0f, 0.0f, 2.0f};
-inline constexpr ParameterRange preampType{0.0f, 0.0f, 7.0f};
+inline constexpr ParameterRange preampType{0.0f, 0.0f, 13.0f};
 } // namespace parameterRanges
 
 [[nodiscard]] inline constexpr bool inputMonitorEnabled(const float mode,

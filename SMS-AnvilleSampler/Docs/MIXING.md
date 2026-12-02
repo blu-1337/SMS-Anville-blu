@@ -16,8 +16,8 @@ Hold and editor Loop repeat the ADSR on every Start/End pass; Release fades each
 pass's end, capped to half the pass. Hold note-off uses the full Release from
 the current level and loops through the tail. One Shot plays its envelope once.
 
-**Direction** shows dim ▶▶ for Forward and lit ◀◀ for Reverse. Each pad saves
-its own direction, default Forward. Reverse flips the entire waveform in Sample
+**Direction** shows dim ▶▶ for Forward and lit ◀◀ for Reverse. Each pad saves its
+own direction. Reverse flips the entire waveform in Sample
 Editor and mirrors the cut points, preserving the selected raw audio region.
 Flipping a playing pad turns it at once, at the same source position, without
 restarting ADSR or filters. One Shot finishes once and ignores note-off; Hold repeats until note-off and
@@ -36,7 +36,7 @@ sets the monitored input level; **OUT** sets sample playback and raw-preview
 level. Their gains are independent: OUT leaves monitoring unchanged, and IN
 leaves playback and recorded PCM unchanged. Both range from −24 to +12 dB and
 default to 0 dB. Monitor Off/On/Auto still controls whether input is audible.
-**PRE**, under IN, picks a preamp for the monitored input: CLEAN (default, no change), N-73, S-4KB, A-2520, TAPE, TUBE, FUZZ or DIODE. Raise IN to drive it; levels stay close between types. Recordings are never coloured.
+**PRE**, under IN, picks a preamp for the monitored input: CLEAN (default), consoles N-73, S-4KB, A-2520, TAPE, tubes TUBE, VALVE, WARM, grit GERMAN, DIODE, FUZZ, CLIP, or effects RECT, HALF. Raise IN to drive it. Recordings are never coloured.
 The stereo LEDs show raw input and the final output.
 
 Clean playback uses windowed-sinc resampling for Tune and sample-rate conversion,

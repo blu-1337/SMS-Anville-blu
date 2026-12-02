@@ -707,7 +707,7 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
     if (context.preampMenu) { // modal: everything else only closes it
         for (int item = 0; item < uiLayout::preampItemCount; ++item)
             if (uiLayout::preampItem(item).contains(point))
-                return target(InteractiveType::preampItem, item);
+                return target(InteractiveType::preampItem, uiLayout::preampSlotValue[static_cast<std::size_t>(item)]);
         if (uiLayout::preampButton().contains(point))
             return target(InteractiveType::preampButton);
         return sms::ui::kNoInteractiveTarget;

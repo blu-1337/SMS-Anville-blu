@@ -33,8 +33,14 @@ inline constexpr sms::ui::Rect outputMeter{1294.0f, 140.0f, 44.0f, 476.0f};
 }
 
 /** PRE: monitor preamp type button under the INPUT fader (content coordinates), and its list. */
-inline constexpr int preampItemCount = 8;
+inline constexpr int preampItemCount = 14;
+inline constexpr int preampColumns = 2;
 inline constexpr float preampItemHeight = 22.0f;
+inline constexpr float preampItemWidth = 62.0f;
+/** Display order (slot -> PreampType value), grouped by character: clean, console, tape, tube,
+ * grit, clipping, rectifiers. Values are append-only; the slots may be rearranged freely. */
+inline constexpr std::array<int, preampItemCount> preampSlotValue{
+    0, 1, 2, 3, 4, 5, 9, 12, 11, 7, 6, 8, 13, 10};
 [[nodiscard]] constexpr sms::ui::Rect preampButton() noexcept
 {
     return {inputMeter.x - contentOffsetX, 664.0f, 44.0f, 22.0f};
@@ -42,14 +48,18 @@ inline constexpr float preampItemHeight = 22.0f;
 [[nodiscard]] constexpr sms::ui::Rect preampMenuBox() noexcept
 {
     const auto button = preampButton();
-    const float height = static_cast<float>(preampItemCount) * preampItemHeight + 8.0f;
-    return {button.x + 48.0f, button.y + button.height - height, 100.0f, height};
+    const int rows = (preampItemCount + preampColumns - 1) / preampColumns;
+    const float height = static_cast<float>(rows) * preampItemHeight + 8.0f;
+    return {button.x + 48.0f, button.y + button.height - height,
+            static_cast<float>(preampColumns) * preampItemWidth + 8.0f, height};
 }
-[[nodiscard]] constexpr sms::ui::Rect preampItem(const int index) noexcept
+/** Rectangle of display slot `slot`. */
+[[nodiscard]] constexpr sms::ui::Rect preampItem(const int slot) noexcept
 {
     const auto box = preampMenuBox();
-    return {box.x + 4.0f, box.y + 4.0f + static_cast<float>(index) * preampItemHeight,
-            box.width - 8.0f, preampItemHeight};
+    return {box.x + 4.0f + static_cast<float>(slot % preampColumns) * preampItemWidth,
+            box.y + 4.0f + static_cast<float>(slot / preampColumns) * preampItemHeight,
+            preampItemWidth, preampItemHeight};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect levelFaderTrack(const sms::ui::Rect bounds) noexcept

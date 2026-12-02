@@ -67,7 +67,7 @@ void cleanIsExact()
                   std::bit_cast<std::uint32_t>(x),
               "the CLEAN channel returns its input bit for bit");
     check(sms::dsp::preampTypeFromValue(-3.0f) == PreampType::clean &&
-              sms::dsp::preampTypeFromValue(99.0f) == PreampType::diode &&
+              sms::dsp::preampTypeFromValue(99.0f) == PreampType::half &&
               sms::dsp::preampTypeFromValue(std::nanf("")) == PreampType::clean &&
               sms::dsp::preampTypeFromValue(4.2f) == PreampType::tape,
           "a stored type is clamped and rounded");
@@ -104,12 +104,19 @@ void levelsStayClose()
 {
     // Unity small-signal gain; driven levels differ by only a few dB across types.
     for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
+        const bool rectifier = type == static_cast<int>(PreampType::rect) ||
+                               type == static_cast<int>(PreampType::half);
         const auto quiet = render(static_cast<PreampType>(type), 0.01f, 0.0f);
-        check(std::abs(rmsDb(quiet) - rmsDb(render(PreampType::clean, 0.01f, 0.0f))) < 0.5,
+        std::cout << "quiet " << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)] << ": "
+                  << rmsDb(quiet) - rmsDb(render(PreampType::clean, 0.01f, 0.0f)) << " dB\n";
+        // Rectifiers are effects: their small-signal level is not unity by design.
+        check(rectifier || std::abs(rmsDb(quiet) - rmsDb(render(PreampType::clean, 0.01f, 0.0f))) < 0.5,
               "a quiet signal keeps its level at 0 dB INPUT");
         for (const float amplitude : {0.25f, 0.5f}) {
             const auto tape = rmsDb(render(PreampType::tape, amplitude, 12.0f));
             const auto level = rmsDb(render(static_cast<PreampType>(type), amplitude, 12.0f));
+            std::cout << "level " << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)] << " amp " << amplitude
+                      << ": " << level - tape << " dB vs TAPE\n";
             check(std::abs(level - tape) < 4.0, "driven levels stay within a few dB across types");
         }
     }
@@ -117,6 +124,7 @@ void levelsStayClose()
     for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
         const auto low = rmsDb(render(static_cast<PreampType>(type), 0.25f, 0.0f));
         const auto high = rmsDb(render(static_cast<PreampType>(type), 0.25f, 12.0f));
+        std::cout << "drive " << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)] << ": " << high - low << " dB\n";
         check(high > low && high - low < 12.5, "INPUT drives the stage without a level jump");
     }
 }
@@ -138,6 +146,18 @@ void drivenSignalGainsHarmonics()
           "TAPE adds odd harmonics");
     const auto tube = render(PreampType::tube, 0.5f, 12.0f, 1000.0);
     check(magnitude(tube, 2000.0) > 0.01, "TUBE adds even harmonics");
+    // VALVE sounds different from TUBE: another even/odd balance.
+    const auto valve = render(PreampType::valve, 0.5f, 12.0f, 1000.0);
+    const double tubeBalance = magnitude(tube, 3000.0) / magnitude(tube, 2000.0);
+    const double valveBalance = magnitude(valve, 3000.0) / magnitude(valve, 2000.0);
+    std::cout << "3rd/2nd: TUBE " << tubeBalance << ", VALVE " << valveBalance << '\n';
+    check(magnitude(valve, 2000.0) > 0.01 && std::abs(tubeBalance - valveBalance) > 0.15 * tubeBalance,
+          "VALVE has a clearly different harmonic balance from TUBE");
+    const auto clip = render(PreampType::clip, 0.5f, 12.0f, 1000.0);
+    check(magnitude(clip, 3000.0) > 0.01 && magnitude(clip, 2000.0) < 0.002, "CLIP adds odd harmonics only");
+    float clipPeak = 0.0f;
+    for (const float v : clip) clipPeak = std::max(clipPeak, std::abs(v));
+    check(clipPeak > 0.95f && clipPeak < 1.02f, "CLIP has a hard ceiling at 1");
     const auto clean = render(PreampType::clean, 0.5f, 12.0f, 1000.0);
     check(magnitude(clean, 3000.0) < 1.0e-4, "CLEAN adds no harmonics");
 }

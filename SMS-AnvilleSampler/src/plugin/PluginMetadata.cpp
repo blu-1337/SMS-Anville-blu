@@ -148,7 +148,7 @@ void initPluginParameter(const uint32_t index, DISTRHO::Parameter& parameter,
     case kParameterPreampType:
         setupParameter(index, parameter, "Preamp", "preamp_type", "",
                        kParameterIsInteger,
-                       "Monitor preamp: 0 = Clean, 1 N-73, 2 S-4KB, 3 A-2520, 4 Tape, 5 Tube, 6 Fuzz, 7 Diode.");
+                       "Monitor preamp: 0 = Clean, 1 N-73, 2 S-4KB, 3 A-2520, 4 Tape, 5 Tube, 6 Fuzz, 7 Diode, 8 Clip, 9 Valve, 10 German, 11 Warm, 12 Rect, 13 Half.");
         break;
     case kParameterGlobalPan:
         setupParameter(index, parameter, "Global Pan", "global_pan", "",

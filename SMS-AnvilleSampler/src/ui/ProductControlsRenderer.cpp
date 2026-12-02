@@ -462,8 +462,9 @@ void drawPreampMenu(const ViewRenderContext& ctx)
     ctx.canvas.fontFace(NANOVG_DEJAVU_SANS_TTF);
     ctx.canvas.fontSize(11.0f);
     ctx.canvas.textAlign(DGL_NAMESPACE::NanoVG::ALIGN_CENTER | DGL_NAMESPACE::NanoVG::ALIGN_MIDDLE);
-    for (int item = 0; item < uiLayout::preampItemCount; ++item) {
-        const auto cell = uiLayout::preampItem(item);
+    for (int slot = 0; slot < uiLayout::preampItemCount; ++slot) {
+        const int item = uiLayout::preampSlotValue[static_cast<std::size_t>(slot)];
+        const auto cell = uiLayout::preampItem(slot);
         const bool selected = item == current;
         const bool hot = ctx.state.hoveredTarget.is(static_cast<int>(InteractiveType::preampItem)) &&
                          ctx.state.hoveredTarget.index == item;

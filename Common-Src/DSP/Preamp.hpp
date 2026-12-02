@@ -4,13 +4,15 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <type_traits>
+#include <variant>
 
 #include "AirwindowsPre.hpp"
 
 namespace sms::dsp {
 
 /** PRE model (Docs/AI/PREAMP.md). N-73, S-4KB, A-2520, TAPE, TUBE and FUZZ are ports of Airwindows
- * algorithms (MIT, AirwindowsPre.hpp: Channel9 Neve/API/SSL, ToTape9, Tube2, Distortion Dyno);
+ * algorithms (MIT, AirwindowsPre.hpp: Channel9 Neve/API/SSL, ToTape9, Tube2, Distortion Mojo);
  * the other types are original waveshapers with closed-form antiderivatives, evaluated with
  * first-order anti-derivative anti-aliasing (ADAA). Display names are generic on purpose. */
 enum class PreampType : int { clean = 0, n73, s4kb, a2520, tape, tube, fuzz, diode, clip, valve, german, warm, rect, half };
@@ -259,10 +261,10 @@ public:
     {
         left_.reset();
         right_.reset();
-        for (auto& c : console_) c.reset();
-        for (auto& t : tape_) t.reset();
-        for (auto& t : tube_) t.reset();
-        for (auto& d : fuzz_) d.reset();
+        std::visit([](auto& engine) {
+            if constexpr (!std::is_same_v<std::decay_t<decltype(engine)>, std::monostate>)
+                for (auto& channel : engine) channel.reset();
+        }, aw_);
     }
 
     [[nodiscard]] bool active() const noexcept { return type_ != PreampType::clean; }
@@ -282,6 +284,13 @@ public:
     }
 
 private:
+    template <typename Engine>
+    Engine& engine() noexcept
+    {
+        if (!std::holds_alternative<Engine>(aw_)) aw_.template emplace<Engine>(); // fixed-size, no allocation
+        return std::get<Engine>(aw_);
+    }
+
     void configureAirwindows(const float drive) noexcept
     {
         airwindows_ = false;
@@ -292,24 +301,25 @@ private:
             airwindows_ = true;
             const int mode = static_cast<int>(type_) - static_cast<int>(PreampType::n73); // Neve, API, SSL
             // Channel9 Drive (density) follows the auto-gain amount: 0.5 (full Spiral) .. 1.0 (+ Density).
-            for (auto& c : console_) c.configure(mode, rate, 0.5 + 0.5 * static_cast<double>(drive));
+            for (auto& c : engine<std::array<airwindows::Channel9, 2>>())
+                c.configure(mode, rate, 0.5 + 0.5 * static_cast<double>(drive));
             awMakeup_ = kConsoleMakeup[mode];
             break;
         }
         case PreampType::tape:
             airwindows_ = true;
-            for (auto& t : tape_) t.configure(rate);
+            for (auto& t : engine<std::array<airwindows::ToTape9, 2>>()) t.configure(rate);
             awMakeup_ = kTapeMakeup;
             break;
         case PreampType::tube:
             airwindows_ = true;
-            for (auto& t : tube_) t.configure(rate);
-            awMakeup_ = kTubeMakeup;
+            for (auto& t : engine<std::array<airwindows::Tube2, 2>>()) t.configure(rate);
+            awMakeup_ = kTubeMakeup * (1.0f + 0.55f * drive); // Tube2 compresses hard when driven: trim back in
             break;
         case PreampType::fuzz:
             airwindows_ = true;
-            for (auto& d : fuzz_) d.configure(rate);
-            awMakeup_ = kFuzzMakeup;
+            for (auto& d : engine<std::array<airwindows::DistortionMojo, 2>>()) d.configure(rate);
+            awMakeup_ = kFuzzMakeup * (1.0f + 0.4f * drive); // the fold loses level when driven
             break;
         default: break;
         }
@@ -317,23 +327,21 @@ private:
 
     [[nodiscard]] double processAirwindows(const std::size_t channel, const double x) noexcept
     {
-        switch (type_) {
-        case PreampType::n73: case PreampType::s4kb: case PreampType::a2520: return console_[channel].process(x);
-        case PreampType::tape: return tape_[channel].process(x);
-        case PreampType::tube: return tube_[channel].process(x);
-        default: return fuzz_[channel].process(x);
-        }
+        double y = 0.0;
+        std::visit([&](auto& e) {
+            if constexpr (!std::is_same_v<std::decay_t<decltype(e)>, std::monostate>) y = e[channel].process(x);
+        }, aw_);
+        return std::abs(y) < 1.0e-20 ? 0.0 : y; // silence decays to an exact zero
     }
 
     static constexpr float kConsoleMakeup[3] = {0.804f, 0.803f, 0.804f};
     static constexpr float kTapeMakeup = 1.08f;
     static constexpr float kTubeMakeup = 0.435f;
-    static constexpr float kFuzzMakeup = 0.858f;
+    static constexpr float kFuzzMakeup = 0.645f;
 
-    std::array<airwindows::Channel9, 2> console_{};
-    std::array<airwindows::ToTape9, 2> tape_{};
-    std::array<airwindows::Tube2, 2> tube_{};
-    std::array<airwindows::DistortionDyno, 2> fuzz_{};
+    // One engine at a time: the active type's state only (ToTape9 is the largest).
+    std::variant<std::monostate, std::array<airwindows::Channel9, 2>, std::array<airwindows::ToTape9, 2>,
+                 std::array<airwindows::Tube2, 2>, std::array<airwindows::DistortionMojo, 2>> aw_{};
     bool airwindows_ = false;
     float awMakeup_ = 1.0f;
     PreampChannel left_;

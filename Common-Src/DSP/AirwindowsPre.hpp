@@ -8,7 +8,7 @@
 //   Channel9  -> Channel9   (Neve / API / SSL console modes)
 //   ToTape9   -> ToTape9    (Dubly encode, hysteresis, TapeHack2/TapeHack, head bump, Dubly decode)
 //   Tube2     -> Tube2
-//   Distortion (Dyno mode)  -> Distortion
+//   Distortion (Mojo mode)  -> Distortion
 // Changes from the originals: one channel per object; the 1e-17 "fpd" denormal-noise injection
 // and the commented-out dither are dropped (denormals are flushed explicitly); ToTape9 runs with
 // the plugin's default knobs except Flutter = 0 and Bias = 0.5 (neutral) so the PRE adds no latency
@@ -172,7 +172,8 @@ public:
         if (sampleRate == sampleRate_) return;
         sampleRate_ = sampleRate;
         const double overallscale = sampleRate / 44100.0;
-        slewsing_ = std::clamp(static_cast<int>(std::floor(overallscale * 2.0)), 2, 32);
+        // The original goes up to 32 points (rates above 352 kHz); 15 is plenty and keeps the state small.
+        slewsing_ = std::clamp(static_cast<int>(std::floor(overallscale * 2.0)), 2, 15);
         iirEncFreq_ = 0.5 / overallscale; // Shape 0.5
         iirDecFreq_ = 0.5 / overallscale;
         headBumpDrive_ = (0.5 * 0.1) / overallscale;
@@ -265,17 +266,22 @@ public:
             compDec_ = (compDec_ * (1.0 - iirDecFreq_)) + (dubly * iirDecFreq_);
             x += ((highPart * compDec_) * -1.0);
         }
+        iirEnc_ = sanitiseState(iirEnc_); iirDec_ = sanitiseState(iirDec_);
+        compEnc_ = sanitiseState(compEnc_); compDec_ = sanitiseState(compDec_);
+        avgEnc_ = sanitiseState(avgEnc_); avgDec_ = sanitiseState(avgDec_);
+        hysteresis_ = sanitiseState(hysteresis_); headBump_ = sanitiseState(headBump_);
+        lastDark_ = sanitiseState(lastDark_);
+        hdbA_.s1 = sanitiseState(hdbA_.s1); hdbA_.s2 = sanitiseState(hdbA_.s2);
+        hdbB_.s1 = sanitiseState(hdbB_.s1); hdbB_.s2 = sanitiseState(hdbB_.s2);
         if (!std::isfinite(x)) { reset(); return 0.0; }
         return x;
     }
 
 private:
     struct Averages {
-        std::array<double, 33> a32{};
-        std::array<double, 17> a16{};
-        std::array<double, 9> a8{};
-        std::array<double, 5> a4{};
-        std::array<double, 3> a2{};
+        std::array<double, 8> a8{};
+        std::array<double, 4> a4{};
+        std::array<double, 2> a2{};
     };
     struct Bump {
         double a0 = 0.0, a2 = 0.0, b1 = 0.0, b2 = 0.0, s1 = 0.0, s2 = 0.0;
@@ -296,8 +302,6 @@ private:
     double cascade(Averages& s, double d) noexcept
     {
         const int n = slewsing_;
-        if (n > 31) { s.a32[static_cast<std::size_t>(avgPos_)] = d; d = mean(s.a32.data(), 32); }
-        if (n > 15) { s.a16[static_cast<std::size_t>(avgPos_ % 16)] = d; d = mean(s.a16.data(), 16); }
         if (n > 7) { s.a8[static_cast<std::size_t>(avgPos_ % 8)] = d; d = mean(s.a8.data(), 8); }
         if (n > 3) { s.a4[static_cast<std::size_t>(avgPos_ % 4)] = d; d = mean(s.a4.data(), 4); }
         if (n > 1) { s.a2[static_cast<std::size_t>(avgPos_ % 2)] = d; d = mean(s.a2.data(), 2); }
@@ -322,8 +326,8 @@ private:
     int avgPos_ = 0;
 };
 
-/** Distortion, "Dyno" mode (peak-energy sine fold), Input/Output 0 dB, fully wet. */
-class DistortionDyno {
+/** Distortion, "Mojo" mode (flattens very softly, then folds), Input/Output 0 dB, fully wet. */
+class DistortionMojo {
 public:
     void configure(const double sampleRate) noexcept
     {
@@ -338,8 +342,8 @@ public:
             in_[static_cast<std::size_t>(i)] = x;
             x = t;
         }
-        const double dyno = std::pow(std::abs(x), 4);
-        if (dyno > 0.0) x = (std::sin(x * dyno) / dyno) * 1.1654321; // flattens, then folds
+        const double mojo = std::pow(std::abs(x), 0.25);
+        if (mojo > 0.0) x = (std::sin(x * mojo * kPi * 0.5) / mojo) * 0.987654321;
         for (int i = 1; i < (stages_ / 2); ++i) {
             const double t = (x + out_[static_cast<std::size_t>(i)]) * 0.5;
             out_[static_cast<std::size_t>(i)] = x;

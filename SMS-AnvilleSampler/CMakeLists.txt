@@ -490,6 +490,9 @@ if(BUILD_TESTING)
 
   add_executable(anvillesampler_core_tests tests/core_tests.cpp)
   target_link_libraries(anvillesampler_core_tests PRIVATE anvillesampler_core)
+  if(MSVC) # the tests build whole engines on the stack (64 pads, each with its vintage chain)
+    target_link_options(anvillesampler_core_tests PRIVATE /STACK:8388608)
+  endif()
   add_test(NAME sampler-core COMMAND anvillesampler_core_tests)
 
   add_executable(anvillesampler_main_sample_core_tests tests/main_sample_core_tests.cpp)

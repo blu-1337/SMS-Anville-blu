@@ -21,7 +21,7 @@ Types 1-6 (Airwindows, double precision, `AirwindowsPre.hpp`; see the table). Th
 | 3 | A-2520 | Airwindows Channel9, SSL mode | makeup 0.804 |
 | 4 | TAPE | Airwindows ToTape9 (defaults, no flutter) | makeup 1.08 |
 | 5 | TUBE | Airwindows Tube2 (Tube 0.5) | makeup 0.435 |
-| 6 | FUZZ | Airwindows Distortion, Dyno mode | makeup 0.858 |
+| 6 | FUZZ | Airwindows Distortion, Mojo mode | makeup 0.645 |
 | 7 | DIODE | exponential knee, ceilings 1 / 0.85 | DC blocker, trim |
 | 8 | CLIP | linear to 0.5, quadratic knee, hard ceiling 1 (odd harmonics) | none |
 | 9 | VALVE | biased algebraic curve (bias 0.3): brighter, more 3rd than TUBE | DC blocker |
@@ -34,7 +34,7 @@ Auto-gain: a trim (at most +1.7 dB) fades in as DRIVE rises from 0 to +12 dB so 
 
 ## Airwindows ports (1.3.11)
 
-Source: github.com/airwindows/airwindows, master commit `3db867bb543dc19a334e77736873a3010e7ffa97`, `plugins/WinVST/<Name>/<Name>Proc.cpp` (`processDoubleReplacing`) for Channel9, ToTape9, Tube2 and Distortion; MIT, licence in `licenses/Airwindows-MIT.txt`, packaged by `scripts/package_licenses.py`. Mono objects, per-sample, no allocation. The console modes differ in highpass corner, slew limit and (at 88.2 kHz and above) a 2-pole lowpass; Drive follows the auto-gain amount. Dropped from the originals: the 1e-17 denormal noise (explicit flush instead), ToTape9 flutter, bias and its ClipOnly3 stage (latency), input and output gains (the chain has them). Makeup constants were measured for unity small-signal level. PRE DRIVE spans 0-72 dB (`kVintagePreMaximumDriveDb`, default 9 dB; other models 24 dB).
+Source: github.com/airwindows/airwindows, master commit `3db867bb543dc19a334e77736873a3010e7ffa97`, `plugins/WinVST/<Name>/<Name>Proc.cpp` (`processDoubleReplacing`) for Channel9, ToTape9, Tube2 and Distortion; MIT, licence in `licenses/Airwindows-MIT.txt`, packaged by `scripts/package_licenses.py`. Mono objects, per-sample, no allocation. The console modes differ in highpass corner, slew limit and (at 88.2 kHz and above) a 2-pole lowpass; Drive follows the auto-gain amount. Dropped from the originals: the 1e-17 denormal noise (explicit flush instead), ToTape9 flutter, bias and its ClipOnly3 stage (latency), input and output gains (the chain has them). Makeup constants were measured for unity small-signal level; TUBE (+0.55) and FUZZ (+0.4) trim further as DRIVE rises, because both lose level when pushed. TAPE settles to about -200 dB, not exact zero, after silence (its head-bump integrator). ToTape9 keeps at most 15 averaging points (rates up to 352 kHz). Engines live in a `std::variant`, one at a time, to keep each `VintageProcessor` lane small (64 pads each own one); `anvillesampler_core_tests` links with an 8 MB stack for that reason. PRE DRIVE spans 0-72 dB (`kVintagePreMaximumDriveDb`, default 9 dB; other models 24 dB).
 
 ## UI
 

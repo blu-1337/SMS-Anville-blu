@@ -120,9 +120,10 @@ struct ViewState {
     bool globalGsp = false;     // global GSP pitch mode (GLOBAL MIXER toggle)
     bool topGspEnabled = false; // header GSP: the detection/TUNE target pad
     bool topGspOn = false;
-    sms::dsp::VintageSettings globalVintage{};
+    sms::dsp::VintageChain globalVintage{};
     int vintagePopup = -1;      // open vintage FX popup target, -1 closed
     float globalEntropy = 0.0f; // global ENTROPY 0..1 (GLOBAL MIXER knob)
+    int vintageModule = 0;      // module the vintage popup shows (0 PRE, 1 GSP1200, 2 GS950)
 };
 
 void draw(DGL_NAMESPACE::NanoVG& canvas, const ViewState& state);

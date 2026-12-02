@@ -1,21 +1,34 @@
 # Vintage FX
 
-Two 12-bit sampler colours for single pads or the whole mix.
+A preamp and two 12-bit sampler colours for single pads or the whole mix.
 
 - **Pad**: open **Sample Editor** and click **VINTAGE: OFF**. The button then
-  reads **FX:** plus the model, and colours only that pad.
+  reads **FX:** plus the models on, and colours only that pad.
 - **Global**: click **VINTAGE** under **GLOBAL MIXER** in the main view. It
   colours the main output and every extra output.
 
+## Chain
+
+The three models are **independent switches**; any combination can be on, and
+they always run in the order **PRE, then GSP1200 Sampler, then GS950 Unit**.
+Click a model button to switch it on or off. The panel shows the controls of the
+model you clicked last, and every model keeps its own knobs, including an
+**Output** knob (-24 to +12 dB, 0 dB by default, double-click resets) that applies
+after that model only.
+
+**OFF** switches everything off and remembers which models were on; press it again
+to bring back exactly that set. With nothing on and nothing remembered it does
+nothing. Clicking a model button while OFF is holding a set restores that set and
+then toggles the model you clicked. Older projects load with their one model on.
+
 ## Models
 
-- **Off**: no processing.
 - **PRE**: a preamp saturator. Pick one of 13 types (consoles N-73, S-4KB, A-2520; TAPE; tubes TUBE, VALVE, WARM; grit GERMAN, DIODE, FUZZ; CLIP; effects RECT, HALF), then raise **Drive** and set **Mix**. It leaves the pad's read alone.
 - **GSP1200 Sampler**: drum-machine colour with a voicing row: **Sweep** (filter
   moves on each hit), **Dark**, **Mid**, **Open**, **Bright**, **Raw** (no filter).
 - **GS950 Unit**: rack-sampler colour with a steep filter and **Resonance**.
 
-Choosing a model resets **Rate** to its default.
+Each model starts with its own default **Rate**.
 
 On a pad, GSP1200 Sampler also repitches like the machine: samples are dropped or
 repeated at 26.04 kHz, with no smoothing. **Raw** is the crunchiest voicing. The
@@ -24,11 +37,11 @@ that pitch behaviour on every pad.
 
 ## Knobs
 
-**Bits**, **Rate**, **Drive**, **Tone** (moves the filter), **Mix**, and
-**Resonance** (GS950 Unit only).
+**Bits**, **Rate**, **Drive** (PRE goes up to 72 dB, the others 24 dB), **Tone** (moves the filter),
+**Mix**, **Resonance** (GS950 Unit only) and **Output**.
 
 Drag up or down, or use the wheel. Double-click or middle-click resets a knob.
-Click outside, **X** or **Escape** closes the panel. Selecting another pad,
+Click outside, **X** or **Escape** closes the panel; the IN and OUT faders stay usable behind it. Selecting another pad,
 changing view or arming also closes it.
 
 ## Saving and undo

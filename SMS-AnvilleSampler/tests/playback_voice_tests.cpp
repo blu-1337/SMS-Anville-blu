@@ -137,10 +137,14 @@ void vintage_off_is_exact_and_on_is_finite() {
     Source source;
     source.parameters.mixer.tuneSemitones = 0.37f; // fractional reads exercise the sinc path
     auto offVariant = source.parameters;
-    offVariant.mixer.vintage = {0.0f, 1.0f, 6.0f, 9000.0f, 18.0f, 1.0f, 0.5f, 1.0f};
+    offVariant.mixer.vintage = sms::dsp::vintageChainFromLegacy({0.0f, 1.0f, 6.0f, 9000.0f, 18.0f, 1.0f, 0.5f, 1.0f});
     auto on = source.parameters;
-    on.mixer.vintage.model = 1.0f; // drum model, Open
-    on.mixer.vintage.bits = 6.0f;
+    {
+        sms::dsp::VintageSettings drumModel;
+        drumModel.model = 1.0f; // drum model, Open
+        drumModel.bits = 6.0f;
+        on.mixer.vintage = sms::dsp::vintageChainFromLegacy(drumModel);
+    }
     PlaybackVoice reference, off, wet, toggled;
     reference.start(source.parameters, 127U, PlaybackVoice::Mode::Loop, -1, 1U);
     off.start(offVariant, 127U, PlaybackVoice::Mode::Loop, -1, 1U);
@@ -174,7 +178,9 @@ void vintage_off_is_exact_and_on_is_finite() {
 // A settled vintage read stays on the linear read; it must not drift back to the sinc.
 void vintage_read_blend_settles() {
     Source source;
-    source.parameters.mixer.vintage.model = 1.0f;
+    sms::dsp::VintageSettings drumModel;
+    drumModel.model = 1.0f;
+    source.parameters.mixer.vintage = sms::dsp::vintageChainFromLegacy(drumModel);
     PlaybackVoice voice;
     voice.start(source.parameters, 127U, PlaybackVoice::Mode::Loop, -1, 1U);
     for (unsigned frame = 0U; frame < 50U; ++frame) {

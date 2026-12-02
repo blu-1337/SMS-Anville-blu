@@ -200,7 +200,7 @@ void UndoController::togglePadGsp(const std::uint32_t pad, std::mutex& mutation,
 }
 
 void UndoController::applyPadVintage(const std::uint32_t pad,
-    const sms::dsp::VintageSettings& vintage, std::mutex& mutation, const Clock::time_point now)
+    const sms::dsp::VintageChain& vintage, std::mutex& mutation, const Clock::time_point now)
 {
     if (pad >= kPadCount)
         return;

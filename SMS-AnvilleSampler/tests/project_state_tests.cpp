@@ -324,14 +324,18 @@ void globalVintageState()
 {
     PluginExporter plugin(nullptr, nullptr, nullptr, nullptr);
     const auto count = plugin.getStateCount();
-    const auto off = sms::state::encodeVintageSettings({});
+    const auto off = sms::state::encodeVintageChain({});
     check(plugin.getStateKey(count - 3U) == kGlobalVintageKey && plugin.getStateHints(count - 3U) == 0U &&
           plugin.getStateDefaultValue(count - 3U) == off.c_str() &&
           plugin.getStateValue(kGlobalVintageKey) == off.c_str(),
           "global vintage key is appended before global_gsp, durable and Off by default");
-    const auto on = sms::state::encodeVintageSettings({2.0f, 3.0f, 10.0f, 30000.0f, 6.0f, -0.5f, 0.75f, 0.4f});
+    const auto on = sms::state::encodeVintageChain(
+        sms::dsp::vintageChainFromLegacy({2.0f, 3.0f, 10.0f, 30000.0f, 6.0f, -0.5f, 0.75f, 0.4f}));
     plugin.setState(kGlobalVintageKey, on.c_str());
     check(plugin.getStateValue(kGlobalVintageKey) == on.c_str(), "global vintage saves what was restored");
+    // A project saved before 1.3.12 holds a single-model VF1: it becomes that module switched on.
+    plugin.setState(kGlobalVintageKey, "VF1;2;3;10;30000;6;-0.5;0.75;0.4");
+    check(plugin.getStateValue(kGlobalVintageKey) == on.c_str(), "a legacy VF1 restores as that module on");
     plugin.setState(kGlobalVintageKey, "VF1;garbage");
     check(plugin.getStateValue(kGlobalVintageKey) == off.c_str(), "a malformed global vintage restores Off");
     plugin.setState(kGlobalVintageKey, on.c_str());
@@ -383,10 +387,12 @@ void globalEntropyState()
 void legacyMixerRestore(const SavedState& saved)
 {
     std::string legacy = saved.values[2];
-    check(legacy.rfind("MX10;", 0U) == 0U, "fixture mixer is MX10");
+    check(legacy.rfind("MX11;", 0U) == 0U, "fixture mixer is MX11");
+    std::size_t cut = 0U; // MX7 = the first twelve fields, which MX11 keeps in front
+    for (int separators = 0; separators < 13; ++separators)
+        cut = legacy.find(';', cut) + 1U;
+    legacy.erase(cut - 1U);
     legacy.replace(0U, 5U, "MX7;");
-    for (int field = 0; field < 10; ++field)
-        legacy.erase(legacy.rfind(';'));
     PluginExporter plugin(nullptr, nullptr, nullptr, nullptr);
     plugin.setParameterValue(kParameterInputMonitor, 0.0f);
     plugin.setState(kKeys[0], saved.values[0].c_str());

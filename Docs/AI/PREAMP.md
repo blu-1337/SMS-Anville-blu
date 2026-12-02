@@ -1,4 +1,4 @@
-# PRE preamp (vintage model, 1.3.11)
+# PRE preamp (vintage model, 1.3.11; stackable since 1.3.12)
 
 PRE is the fourth vintage model (`VintageModel::pre`, value 3, appended; the popup lists Off, PRE, GSP1200 Sampler, GS950 Unit). It replaced the 1.3.8/1.3.9 INPUT-side PRE: INPUT is plain gain again and the `kParameterPreampType` host parameter was removed before any release. A project saved by those builds loads without a PRE type (no migration). Display names are generic. Since 1.3.11 N-73, S-4KB, A-2520, TAPE, TUBE and FUZZ are ports of Airwindows algorithms (MIT, `Common-Src/DSP/AirwindowsPre.hpp`); the other types are original waveshapers.
 

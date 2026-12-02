@@ -408,7 +408,7 @@ void initPluginState(const uint32_t index, DISTRHO::State& state,
     } else if (index == kGlobalVintageState) {
         state.key = kGlobalVintageKey;
         state.label = "Global Vintage FX";
-        state.defaultValue = sms::state::encodeVintageSettings({}).c_str();
+        state.defaultValue = sms::state::encodeVintageChain({}).c_str();
         state.hints = 0; // Private durable DPF state, never a host parameter.
     } else if (index == kGlobalGspState) {
         state.key = kGlobalGspKey;

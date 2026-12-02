@@ -8,6 +8,7 @@
 #include "DSP/SampleMixerSettings.hpp"
 #include "DSP/SamplePlaybackSettings.hpp"
 #include "DSP/SincResampler.hpp"
+#include "DSP/VintageChain.hpp"
 #include "DSP/VintageProcessor.hpp"
 
 #include <cstdint>
@@ -107,9 +108,9 @@ private:
     // Pad vintage FX, first on the pad. While the rack model is on, the read is a 2-tap
     // linear read (pitched playback keeps its aliasing; the drum model drop/repeats, below); readBlend_ crossfades
     // the sinc and linear reads over 10 ms so a live model change does not click.
-    void configureVintage(const sms::dsp::VintageSettings& settings, double sampleRate,
+    void configureVintage(const sms::dsp::VintageChain& settings, double sampleRate,
                           bool fresh) noexcept;
-    sms::dsp::VintageProcessor vintage_;
+    sms::dsp::VintageChainProcessor vintage_;
     double vintageRate_ = 0.0;
     float readBlend_ = 0.0f;  // 0 = sinc read, 1 = linear read
     float readTarget_ = 0.0f;

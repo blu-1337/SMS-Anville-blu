@@ -1,6 +1,6 @@
 #pragma once
 
-// Input for the vintage FX popup. Pad clicks and knob gestures write one VF1 value (one
+// Input for the vintage FX popup. Pad clicks and knob gestures write one VC1 chain value (one
 // undo step); the wheel writes a coalescing mixer edit; global edits persist directly.
 
 #include "MidichopperInteraction.hpp"
@@ -25,12 +25,15 @@ public:
     [[nodiscard]] bool dragging() const noexcept { return fDragKnob >= 0; }
 
 private:
-    void commit(int target, const sms::dsp::VintageSettings& next);
+    void commit(int target, const sms::dsp::VintageChain& next);
+    /** The selected module's settings written back into the chain. */
+    [[nodiscard]] sms::dsp::VintageChain withModule(int target, const sms::dsp::VintageSettings& module) const noexcept;
 
     SamplerUiSession& fSession;
     DoubleClickTracker fDoubleClick;
     int fDragKnob = -1;
     int fDragPopup = -1;
+    int fDragModule = 0;
     float fDragStartY = 0.0f;
     sms::dsp::VintageSettings fDragStart{};
     sms::dsp::VintageSettings fDragValue{};

@@ -548,7 +548,7 @@ void mixerStateRoundTrip()
     original.chokeGroup = 5.0f;
     original.outputBus = 3.0f;
     const std::string encoded = midichopper::plugin::encodeMixerSettings(original);
-    check(encoded.rfind("MX10;", 0U) == 0U, "mixer settings use the MX10 state version");
+    check(encoded.rfind("MX11;", 0U) == 0U, "mixer settings use the MX11 state version");
     sms::dsp::SampleMixerSettings decoded;
     check(midichopper::plugin::decodeMixerSettings(encoded.c_str(), decoded),
           "sample mixer settings decode");
@@ -639,6 +639,11 @@ bool sameVintage(const sms::dsp::VintageSettings& a, const sms::dsp::VintageSett
     return a == b;
 }
 
+bool sameVintage(const sms::dsp::VintageChain& a, const sms::dsp::VintageChain& b)
+{
+    return a == b;
+}
+
 // MX8 appends the vintage FX fields; every older version decodes them Off.
 void vintageMixerCodec()
 {
@@ -649,11 +654,11 @@ void vintageMixerCodec()
     original.chokeGroup = 2.0f;
     original.outputBus = 7.0f;
     original.holdLoop = 1.0f;
-    original.vintage = {2.0f, 1.0f, 9.5f, 31234.5f, 7.25f, -1.125f, 0.625f, 0.875f};
+    original.vintage = sms::dsp::vintageChainFromLegacy({2.0f, 1.0f, 9.5f, 31234.5f, 7.25f, -1.125f, 0.625f, 0.875f});
     const auto encoded = midichopper::plugin::encodeMixerSettings(original);
-    check(encoded.rfind("MX10;", 0U) == 0U &&
-              std::count(encoded.begin(), encoded.end(), ';') == 22,
-          "MX10 carries twelve mixer fields, eight vintage fields, the GSP flag and ENTROPY");
+    check(encoded.rfind("MX11;", 0U) == 0U &&
+              std::count(encoded.begin(), encoded.end(), ';') == 40,
+          "MX11 carries twelve mixer fields, the GSP flag, ENTROPY and the 26 chain floats");
     sms::dsp::SampleMixerSettings decoded;
     check(midichopper::plugin::decodeMixerSettings(encoded.c_str(), decoded) &&
               sameVintage(decoded.vintage, original.vintage) &&
@@ -687,8 +692,8 @@ void vintageMixerCodec()
         restored.vintage = original.vintage; // a stale destination must not leak through
         check(midichopper::plugin::decodeMixerSettings(entry.text, restored),
               "every released mixer version still decodes");
-        check(sameVintage(restored.vintage, sms::dsp::VintageSettings{}) &&
-                  restored.vintage.model == 0.0f,
+        check(sameVintage(restored.vintage, sms::dsp::VintageChain{}) &&
+                  restored.vintage.enabled == 0U,
               "MX1-MX7 decode with vintage FX Off");
         check(restored.gainDecibels == entry.gain && restored.pan == entry.pan &&
                   restored.tuneSemitones == entry.tune && restored.lowpass == entry.lowpass &&
@@ -704,15 +709,15 @@ void vintageMixerCodec()
     gspOn.gsp = 1.0f;
     const auto gspEncoded = midichopper::plugin::encodeMixerSettings(gspOn);
     sms::dsp::SampleMixerSettings gspDecoded;
-    check(gspEncoded.size() > 4U && gspEncoded.compare(gspEncoded.size() - 4U, 4U, ";1;0") == 0 &&
-              midichopper::plugin::decodeMixerSettings(gspEncoded.c_str(), gspDecoded) &&
+    check(midichopper::plugin::decodeMixerSettings(gspEncoded.c_str(), gspDecoded) &&
               gspDecoded.gsp == 1.0f && sameVintage(gspDecoded.vintage, original.vintage),
           "MX9 round-trips the GSP flag and keeps the vintage fields");
     sms::dsp::SampleMixerSettings fromMx8;
     fromMx8.gsp = 1.0f; // a stale destination must not leak through
     check(midichopper::plugin::decodeMixerSettings(
               "MX8;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0", fromMx8) &&
-              fromMx8.gsp == 0.0f && fromMx8.vintage.model == 1.0f,
+              fromMx8.gsp == 0.0f && fromMx8.vintage.enabled == 2U &&
+              fromMx8.vintage.module[1].bits == 12.0f,
           "MX8 decodes with GSP Off and its vintage fields intact");
     for (const auto& entry : legacy) {
         sms::dsp::SampleMixerSettings restored;
@@ -728,8 +733,7 @@ void vintageMixerCodec()
     entropyOn.entropy = 0.375f;
     const auto entropyEncoded = midichopper::plugin::encodeMixerSettings(entropyOn);
     sms::dsp::SampleMixerSettings entropyDecoded;
-    check(entropyEncoded.compare(entropyEncoded.size() - 8U, 8U, ";1;0.375") == 0 &&
-              midichopper::plugin::decodeMixerSettings(entropyEncoded.c_str(), entropyDecoded) &&
+    check(midichopper::plugin::decodeMixerSettings(entropyEncoded.c_str(), entropyDecoded) &&
               entropyDecoded.entropy == 0.375f && entropyDecoded.gsp == 1.0f &&
               sameVintage(entropyDecoded.vintage, original.vintage) &&
               entropyDecoded.gainDecibels == original.gainDecibels,
@@ -738,7 +742,7 @@ void vintageMixerCodec()
     fromMx9.entropy = 1.0f; // a stale destination must not leak through
     check(midichopper::plugin::decodeMixerSettings(
               "MX9;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1;0;1", fromMx9) &&
-              fromMx9.entropy == 0.0f && fromMx9.gsp == 1.0f && fromMx9.vintage.model == 1.0f,
+              fromMx9.entropy == 0.0f && fromMx9.gsp == 1.0f && fromMx9.vintage.enabled == 2U,
           "MX9 decodes with ENTROPY 0 and its GSP and vintage fields intact");
     for (const auto& entry : legacy) {
         sms::dsp::SampleMixerSettings restored;
@@ -774,10 +778,10 @@ void vintageMixerCodec()
     sms::dsp::SampleMixerSettings clamped;
     check(midichopper::plugin::decodeMixerSettings(
               "MX8;0;0;0;0;0;0;0;0;1;0;0;0;7;-3;40;100;99;-9;3;-1", clamped) &&
-              clamped.vintage.model == 3.0f && clamped.vintage.voicing == 0.0f &&
-              clamped.vintage.bits == 16.0f && clamped.vintage.rateHz == 4000.0f &&
-              clamped.vintage.driveDb == 72.0f && clamped.vintage.toneOctaves == -2.0f &&
-              clamped.vintage.mix == 1.0f && clamped.vintage.resonance == 0.0f,
+              clamped.vintage.enabled == 1U && clamped.vintage.module[0].voicing == 0.0f &&
+              clamped.vintage.module[0].bits == 16.0f && clamped.vintage.module[0].rateHz == 4000.0f &&
+              clamped.vintage.module[0].driveDb == 72.0f && clamped.vintage.module[0].toneOctaves == -2.0f &&
+              clamped.vintage.module[0].mix == 1.0f && clamped.vintage.module[0].resonance == 0.0f,
           "MX8 vintage values clamp to their ranges");
     for (const char* const invalid : {
              "MX8;0;0;0;0;0;0;0;0;1;0;0;0;1;3;12;26000;0;0;1",       // 19 fields

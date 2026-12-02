@@ -1,5 +1,6 @@
 #pragma once
 
+#include "VintageChain.hpp"
 #include "VintageSettings.hpp"
 
 #include <algorithm>
@@ -32,7 +33,7 @@ struct SampleMixerSettings {
     float chokeGroup = 0.0f; // 0 = off, 1..8 = pads in one group cut each other
     float outputBus = 0.0f;  // 0 = main stereo out, 1..16 = auxiliary stereo out
     float holdLoop = 0.0f;   // HOLD mode: 1 = loop while held, 0 = play once (default; MX1-MX6 blobs decode as 1)
-    VintageSettings vintage{}; // pad vintage FX, first on the pad (MX8; older blobs decode Off)
+    VintageChain vintage{};    // pad vintage chain, first on the pad (MX11; MX8-MX10 single models migrate)
     float gsp = 0.0f;          // GSP pitch mode, 1 = on (MX9; older blobs decode Off)
     float entropy = 0.0f;      // ENTROPY humanising amount 0..1 (MX10; older blobs decode 0)
 };

@@ -7,6 +7,7 @@
 #include "DSP/SampleMixerSettings.hpp"
 #include "DSP/SamplePlaybackSettings.hpp"
 #include "DSP/StreamingDownsampler.hpp"
+#include "DSP/VintageChain.hpp"
 #include "DSP/VintageProcessor.hpp"
 
 #include <array>
@@ -135,6 +136,29 @@ struct PadImport {
  * allocations and destruction happen outside process(). An explicit positive
  * maxRecordSeconds retains the legacy bounded pool for constrained core clients.
  */
+/** A vintage chain as atomics (one per float, release/acquire like the other pad mixer fields). */
+struct VintageChainAtomics {
+    std::array<std::atomic<float>, sms::dsp::kVintageChainFloats> values{};
+
+    VintageChainAtomics() noexcept { store(sms::dsp::VintageChain{}, std::memory_order_relaxed); }
+
+    void store(const sms::dsp::VintageChain& chain, const std::memory_order order = std::memory_order_release) noexcept
+    {
+        float floats[sms::dsp::kVintageChainFloats];
+        sms::dsp::vintageChainToFloats(chain, floats);
+        for (std::size_t i = 0; i < values.size(); ++i)
+            values[i].store(floats[i], order);
+    }
+
+    [[nodiscard]] sms::dsp::VintageChain load() const noexcept
+    {
+        float floats[sms::dsp::kVintageChainFloats];
+        for (std::size_t i = 0; i < values.size(); ++i)
+            floats[i] = values[i].load(std::memory_order_acquire);
+        return sms::dsp::vintageChainFromFloats(floats);
+    }
+};
+
 class SamplerEngine {
 public:
     explicit SamplerEngine(double sampleRate = 48000.0,
@@ -169,8 +193,8 @@ public:
     /** Global vintage FX: one processor per stereo bus (main + each auxiliary output) on the
      * summed bus after the voices, before raw previews and output gain. Any non-audio thread;
      * the audio thread adopts it at its next block. Not undoable, not a host parameter. */
-    void setGlobalVintage(const sms::dsp::VintageSettings& settings) noexcept;
-    [[nodiscard]] sms::dsp::VintageSettings globalVintage() const noexcept;
+    void setGlobalVintage(const sms::dsp::VintageChain& settings) noexcept;
+    [[nodiscard]] sms::dsp::VintageChain globalVintage() const noexcept;
     /** Global GSP pitch mode: every pad reads GSP-style (effective = global OR pad). Any thread;
      * voices adopt it at the next block. Not undoable, not a host parameter. */
     void setGlobalGsp(bool enabled) noexcept { globalGsp_.store(enabled, std::memory_order_release); }
@@ -498,14 +522,7 @@ private:
         std::atomic<float> mixerChokeGroup{0.0f};
         std::atomic<float> mixerOutputBus{0.0f};
         std::atomic<float> mixerHoldLoop{0.0f};
-        std::atomic<float> mixerVintageModel{0.0f};
-        std::atomic<float> mixerVintageVoicing{3.0f};
-        std::atomic<float> mixerVintageBits{12.0f};
-        std::atomic<float> mixerVintageRateHz{sms::dsp::kVintageDrumRateHz};
-        std::atomic<float> mixerVintageDriveDb{0.0f};
-        std::atomic<float> mixerVintageToneOctaves{0.0f};
-        std::atomic<float> mixerVintageMix{1.0f};
-        std::atomic<float> mixerVintageResonance{0.0f};
+        VintageChainAtomics mixerVintage; // the pad vintage chain (26 floats)
         std::atomic<float> mixerGsp{0.0f};
         std::atomic<float> mixerEntropy{0.0f};
         Pad() = default;
@@ -654,8 +671,8 @@ private:
     std::uint32_t sourcePreviewEnd_ = 0;
     double sourcePreviewFrame_ = 0.0;
     // Global vintage: a seqlock of 8 floats (VintageSettings order); writers hold the mutex.
-    std::array<sms::dsp::VintageProcessor, 1U + sms::dsp::kAuxOutputCount> busVintage_{};
-    std::array<std::atomic<float>, 8> globalVintageValues_{};
+    std::array<sms::dsp::VintageChainProcessor, 1U + sms::dsp::kAuxOutputCount> busVintage_{};
+    std::array<std::atomic<float>, sms::dsp::kVintageChainFloats> globalVintageValues_{};
     std::atomic<std::uint32_t> globalVintageSequence_{0U};
     mutable std::mutex globalVintageMutex_;
     std::uint32_t appliedGlobalVintageSequence_ = 0U; // audio owner

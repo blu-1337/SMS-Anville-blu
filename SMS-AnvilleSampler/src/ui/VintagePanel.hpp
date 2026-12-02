@@ -2,6 +2,7 @@
 
 // Vintage FX popup: layout and pure value mapping (Docs/AI/VINTAGE-FX.md).
 
+#include "DSP/VintageChain.hpp"
 #include "DSP/VintageSettings.hpp"
 #include "MidichopperLayout.hpp"
 
@@ -61,8 +62,8 @@ inline constexpr std::array<int, 13> vintagePreSlotType{1, 2, 3, 4, 5, 9, 12, 11
 
 /** Popup target: a global pad index, or the global (bus) settings. -1 is closed. */
 inline constexpr int kVintageGlobalTarget = 64;
-/** Knob order: bits, rate, drive, tone, mix, resonance. */
-inline constexpr int kVintageKnobCount = 6;
+/** Knob order: bits, rate, drive, tone, mix, resonance, output (every module). */
+inline constexpr int kVintageKnobCount = 7;
 
 [[nodiscard]] inline const char* vintageModelName(const int model) noexcept
 {
@@ -74,8 +75,8 @@ inline constexpr int kVintageKnobCount = 6;
                                            const int knob) noexcept
 {
     const auto model = sms::dsp::vintageModel(v);
-    if (model == sms::dsp::VintageModel::pre) // drive and mix only
-        return knob == 2 || knob == 4;
+    if (model == sms::dsp::VintageModel::pre) // drive, mix and output only
+        return knob == 2 || knob == 4 || knob == 6;
     return model != sms::dsp::VintageModel::off && knob >= 0 && knob < kVintageKnobCount &&
            (knob != 5 || model == sms::dsp::VintageModel::rack12);
 }
@@ -91,7 +92,8 @@ inline constexpr int kVintageKnobCount = 6;
     case 2: return v.driveDb / (v.model == 3.0f ? kVintagePreMaximumDriveDb : kVintageMaximumDriveDb);
     case 3: return (v.toneOctaves + kVintageMaximumToneOctaves) / (2.0f * kVintageMaximumToneOctaves);
     case 4: return v.mix;
-    default: return v.resonance;
+    case 5: return v.resonance;
+    default: return (v.outputDb - kVintageMinimumOutputDb) / (kVintageMaximumOutputDb - kVintageMinimumOutputDb);
     }
 }
 
@@ -113,7 +115,11 @@ inline constexpr int kVintageKnobCount = 6;
     case 2: v.driveDb = fraction * (v.model == 3.0f ? kVintagePreMaximumDriveDb : kVintageMaximumDriveDb); break;
     case 3: v.toneOctaves = (2.0f * fraction - 1.0f) * kVintageMaximumToneOctaves; break;
     case 4: v.mix = fraction; break;
-    default: v.resonance = fraction; break;
+    case 5: v.resonance = fraction; break;
+    default:
+        v.outputDb = std::round(2.0f * (kVintageMinimumOutputDb +
+                         fraction * (kVintageMaximumOutputDb - kVintageMinimumOutputDb))) * 0.5f; // 0.5 dB steps
+        break;
     }
     return sanitize(v);
 }
@@ -140,30 +146,32 @@ inline constexpr int kVintageKnobCount = 6;
     case 2: v.driveDb = v.model == 3.0f ? 9.0f : defaults.driveDb; break; // PRE default: 9 dB
     case 3: v.toneOctaves = defaults.toneOctaves; break;
     case 4: v.mix = defaults.mix; break;
-    default: v.resonance = defaults.resonance; break;
+    case 5: v.resonance = defaults.resonance; break;
+    default: v.outputDb = defaults.outputDb; break; // OUTPUT: 0 dB
     }
     return v;
 }
 
-/** A model change resets Rate to that model's default; the same model changes nothing. */
-[[nodiscard]] inline sms::dsp::VintageSettings vintageWithModel(sms::dsp::VintageSettings v,
-                                                                const int model) noexcept
+/** Module (0 PRE, 1 GSP1200, 2 GS950) behind a model button value (1 GSP1200, 2 GS950, 3 PRE); -1 for OFF. */
+[[nodiscard]] constexpr int vintageModuleOfModel(const int model) noexcept
 {
-    if (static_cast<int>(v.model) == model)
-        return v;
-    const bool wasPre = static_cast<int>(v.model) == 3;
-    v.model = static_cast<float>(model);
-    v.rateHz = sms::dsp::defaultRateHz(sms::dsp::vintageModel(v));
-    if (model == 3) { // PRE: a type and enough drive to hear it
-        v.voicing = 1.0f;
-        if (v.driveDb < 1.0f)
-            v.driveDb = 9.0f;
-    } else if (wasPre) { // a preamp type is not a drum voicing
-        v.voicing = sms::dsp::VintageSettings{}.voicing;
-        if (v.driveDb == 9.0f)
-            v.driveDb = 0.0f;
-    }
-    return sms::dsp::sanitize(v);
+    return model == 3 ? sms::dsp::kVintageModulePre : model == 1 ? sms::dsp::kVintageModuleGsp
+         : model == 2 ? sms::dsp::kVintageModuleRack : -1;
+}
+
+/** A click on a model button: OFF is the memory bypass, a module button toggles that module. */
+[[nodiscard]] inline sms::dsp::VintageChain vintageChainPress(const sms::dsp::VintageChain& chain,
+                                                              const int model) noexcept
+{
+    const int module = vintageModuleOfModel(model);
+    return module < 0 ? sms::dsp::vintageChainPressOff(chain) : sms::dsp::vintageChainPressModule(chain, module);
+}
+
+[[nodiscard]] inline sms::dsp::VintageChain vintageChainWithModule(sms::dsp::VintageChain chain, const int module,
+                                                                   const sms::dsp::VintageSettings& settings) noexcept
+{
+    chain.module[static_cast<std::size_t>(std::clamp(module, 0, sms::dsp::kVintageModuleCount - 1))] = settings;
+    return sms::dsp::sanitize(chain);
 }
 
 inline void vintageKnobText(char* const out, const std::size_t size,
@@ -175,23 +183,45 @@ inline void vintageKnobText(char* const out, const std::size_t size,
     case 2: std::snprintf(out, size, "%.1f dB", v.driveDb); break;
     case 3: std::snprintf(out, size, "%+.2f oct", v.toneOctaves); break;
     case 4: std::snprintf(out, size, "%.0f%%", v.mix * 100.0f); break;
-    default: std::snprintf(out, size, "%.0f%%", v.resonance * 100.0f); break;
+    case 5: std::snprintf(out, size, "%.0f%%", v.resonance * 100.0f); break;
+    default: std::snprintf(out, size, "%+.1f dB", v.outputDb); break;
     }
 }
 
-/** The pad button is narrower, so a chosen model gets the shorter prefix. */
+/** The pad button is narrower. One module on reads as before ("VINTAGE: PRE N-73"); several read
+ * "VINTAGE: PRE+GSP+GS950"; none (also while OFF holds a set) reads OFF. */
 inline void vintageButtonText(char* const out, const std::size_t size,
-                              const sms::dsp::VintageSettings& v, const bool pad) noexcept
+                              const sms::dsp::VintageChain& chain, const bool pad) noexcept
 {
-    const int model = static_cast<int>(v.model);
-    if (model == 0)
-        std::snprintf(out, size, "VINTAGE: OFF");
-    else if (model == 3)
-        std::snprintf(out, size, "%s: PRE %s", pad ? "FX" : "VINTAGE",
-                      sms::dsp::kPreampLabels[static_cast<std::size_t>(std::clamp(
-                          static_cast<int>(v.voicing), 0, sms::dsp::kPreampTypeCount - 1))]);
-    else
-        std::snprintf(out, size, "%s: %s", pad ? "FX" : "VINTAGE", vintageModelName(model));
+    const char* const prefix = pad ? "FX" : "VINTAGE";
+    int count = 0;
+    int only = 0;
+    for (int i = 0; i < sms::dsp::kVintageModuleCount; ++i)
+        if (sms::dsp::vintageModuleOn(chain, i)) {
+            ++count;
+            only = i;
+        }
+    if (count == 0) {
+        std::snprintf(out, size, "%s: OFF", prefix);
+    } else if (count == 1) {
+        const auto& v = chain.module[static_cast<std::size_t>(only)];
+        if (only == sms::dsp::kVintageModulePre)
+            std::snprintf(out, size, "%s: PRE %s", prefix,
+                          sms::dsp::kPreampLabels[static_cast<std::size_t>(std::clamp(
+                              static_cast<int>(v.voicing), 0, sms::dsp::kPreampTypeCount - 1))]);
+        else
+            std::snprintf(out, size, "%s: %s", prefix, vintageModelName(static_cast<int>(v.model)));
+    } else {
+        char names[24]{};
+        std::size_t used = 0U;
+        for (int i = 0; i < sms::dsp::kVintageModuleCount; ++i)
+            if (sms::dsp::vintageModuleOn(chain, i)) {
+                const char* const name = i == 0 ? "PRE" : i == 1 ? "GSP" : (pad ? "950" : "GS950");
+                used += static_cast<std::size_t>(std::snprintf(names + used, sizeof(names) - used, "%s%s",
+                                                                used > 0U ? "+" : "", name));
+            }
+        std::snprintf(out, size, "%s: %s", prefix, names);
+    }
 }
 
 } // namespace midichopper::ui

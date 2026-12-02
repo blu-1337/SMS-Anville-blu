@@ -64,7 +64,7 @@ sms::ui::InteractiveTarget SamplerInputController::targetAt(const sms::ui::Point
     context.tuneEnabled = fSession.tuneAvailable();
     context.tuneMenu = fSession.analysis().tuneMenu;
     context.vintagePopup = fSession.vintagePopup();
-    context.vintageSettings = fSession.vintageSettings(context.vintagePopup);
+    context.vintageSettings = fSession.vintageModuleSettings(context.vintagePopup);
     context.perBankMidi = fSession.state().midiBankMode == 0;
     context.mainSampleConfirm = fSession.mainSample().confirmPending();
     context.mainSampleModeMenu = fSession.mainSample().modeMenuOpen();

@@ -788,12 +788,13 @@ void gspLinkage()
           std::string::npos, "while global GSP is on, a pad button only says why");
 }
 
-// PRE lives in the vintage popup: a model button, 13 type buttons, DRIVE and MIX only.
+// The vintage chain lives in one popup: OFF, PRE, GSP1200 and GS950 buttons (module buttons are
+// independent toggles), 13 PRE types, and per-module knobs with an OUTPUT knob.
 void vintagePre()
 {
     const auto decoded = [](const std::string& value) {
-        sms::dsp::VintageSettings v;
-        check(sms::state::decodeVintageSettings(value.c_str(), v), "VF1 payload decodes");
+        sms::dsp::VintageChain v;
+        check(sms::state::decodeVintageChain(value.c_str(), v), "VC1 payload decodes");
         return v;
     };
     for (const bool global : {false, true}) {
@@ -806,29 +807,96 @@ void vintagePre()
         }
         e.states.clear();
         e.click(center(layout::vintageModel(3)));
-        check(e.states.size() == 1U && decoded(e.states.back().second).model == 3.0f &&
-                  decoded(e.states.back().second).voicing == 1.0f && decoded(e.states.back().second).driveDb == 9.0f,
-              "the PRE model starts on N-73 with some drive");
+        check(e.states.size() == 1U && decoded(e.states.back().second).enabled == 1U &&
+                  decoded(e.states.back().second).module[0].voicing == 1.0f &&
+                  decoded(e.states.back().second).module[0].driveDb == 9.0f,
+              "the PRE button switches PRE on, starting on N-73 with some drive");
         e.click(center(layout::vintagePreType(7))); // slot 7 = WARM (type 11)
-        check(e.states.size() == 2U && decoded(e.states.back().second).voicing == 11.0f,
+        check(e.states.size() == 2U && decoded(e.states.back().second).module[0].voicing == 11.0f,
               "a PRE type click sends one write with the type");
         e.click(center(layout::vintageKnob(0)));
         check(e.states.size() == 2U, "PRE has no BITS knob");
         e.click(center(layout::vintageModel(1)));
-        check(decoded(e.states.back().second).model == 1.0f && decoded(e.states.back().second).voicing == 3.0f,
-              "leaving PRE restores a drum voicing");
+        check(decoded(e.states.back().second).enabled == 3U &&
+                  decoded(e.states.back().second).module[0].voicing == 11.0f,
+              "the GSP button adds GSP1200 and keeps PRE and its type");
     }
 }
 
-// Vintage FX popup: one at a time, modal; model/voicing clicks and knob gestures send one
-// VF1 write each (one undo step in the plug-in); global edits persist as global_vintage.
+// OFF is a master bypass with memory; module buttons are independent toggles (global popup).
+void vintageChainButtons()
+{
+    const auto decoded = [](const std::string& value) {
+        sms::dsp::VintageChain v;
+        check(sms::state::decodeVintageChain(value.c_str(), v), "VC1 payload decodes");
+        return v;
+    };
+    Fixture g;
+    g.session.openVintage(64);
+    g.states.clear();
+    g.click(center(layout::vintageModel(0)));
+    g.click(center(layout::vintageModel(0)));
+    check(g.states.empty(), "OFF with nothing on does nothing, however often it is pressed");
+    g.click(center(layout::vintageModel(3)));
+    g.click(center(layout::vintageModel(2)));
+    check(decoded(g.states.back().second).enabled == 5U, "PRE and GS950 on together (any combination)");
+    g.click(center(layout::vintageModel(0)));
+    auto chain = decoded(g.states.back().second);
+    check(chain.enabled == 0U && chain.remembered == 5U, "OFF disables everything and remembers the set");
+    g.click(center(layout::vintageModel(0)));
+    chain = decoded(g.states.back().second);
+    check(chain.enabled == 5U && chain.remembered == 0U, "OFF again restores exactly that set");
+    g.click(center(layout::vintageModel(0)));
+    g.click(center(layout::vintageModel(1)));
+    chain = decoded(g.states.back().second);
+    check(chain.enabled == 7U && chain.remembered == 0U,
+          "a module button while bypassed restores the set, then toggles that module (GSP joins)");
+    g.click(center(layout::vintageModel(0)));
+    g.click(center(layout::vintageModel(3)));
+    chain = decoded(g.states.back().second);
+    check(chain.enabled == 6U, "pressing a remembered module while bypassed leaves it off");
+    g.click(center(layout::vintageModel(3)));
+    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageModel(2)));
+    g.click(center(layout::vintageModel(0)));
+    check(decoded(g.states.back().second).enabled == 0U, "OFF after switching the last module off still does nothing");
+    // A module keeps its own knobs while switched off.
+    g.click(center(layout::vintageModel(1)));
+    const auto drive = center(layout::vintageKnob(2));
+    g.input.mouse(drive, InputButton::left, true);
+    g.input.motion({drive.x, drive.y - 30.0f});
+    g.input.mouse({drive.x, drive.y - 30.0f}, InputButton::left, false);
+    const auto tuned = decoded(g.states.back().second);
+    check(tuned.module[1].driveDb > 0.0f && tuned.module[0].driveDb == 9.0f && tuned.module[2].driveDb == 0.0f,
+          "each module has its own DRIVE");
+    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageModel(2)));
+    check(g.session.vintageModule() == 2, "the panel shows the module clicked last");
+    const auto out = center(layout::vintageKnob(6));
+    g.input.mouse(out, InputButton::left, true);
+    g.input.motion({out.x, out.y - 20.0f});
+    g.input.mouse({out.x, out.y - 20.0f}, InputButton::left, false);
+    const auto louder = decoded(g.states.back().second);
+    check(louder.module[2].outputDb > 0.0f && louder.module[1].outputDb == 0.0f, "OUTPUT is per module");
+    const auto before = g.states.size();
+    g.input.mouse(out, InputButton::left, true);
+    g.input.mouse(out, InputButton::left, false);
+    g.input.mouse(out, InputButton::left, true);
+    g.input.mouse(out, InputButton::left, false);
+    check(g.states.size() == before + 1U && decoded(g.states.back().second).module[2].outputDb == 0.0f,
+          "double-clicking OUTPUT resets it to 0 dB with one write");
+}
+
+// Vintage FX popup: one at a time, modal; button clicks and knob gestures send one VC1 write each
+// (one undo step in the plug-in); global edits persist as global_vintage.
 void vintagePopup()
 {
     const auto decoded = [](const std::string& value) {
-        sms::dsp::VintageSettings v;
-        check(sms::state::decodeVintageSettings(value.c_str(), v), "VF1 payload decodes");
+        sms::dsp::VintageChain v;
+        check(sms::state::decodeVintageChain(value.c_str(), v), "VC1 payload decodes");
         return v;
     };
+    const auto gsp = [&](const std::string& value) { return decoded(value).module[1]; };
     Fixture e;
     e.readyEditor();
     e.states.clear();
@@ -836,43 +904,46 @@ void vintagePopup()
     check(e.session.vintagePopup() == 0 && e.states.empty(), "pad button opens the popup");
     e.click(center(layout::vintageModel(2)));
     check(e.states.size() == 1U && e.states.back().first == kPadMixerStateKeys[0] &&
-          decoded(e.states.back().second).model == 2.0f && decoded(e.states.back().second).rateHz == 40000.0f &&
-          e.session.state().mixerSettings.vintage.model == 2.0f, "a model click sends one write");
+          decoded(e.states.back().second).enabled == 4U &&
+          decoded(e.states.back().second).module[2].rateHz == 40000.0f &&
+          e.session.state().mixerSettings.vintage.enabled == 4U, "a module click sends one write");
     e.click(center(layout::vintageModel(2)));
-    check(e.states.size() == 1U, "re-clicking the model sends nothing");
+    check(e.states.size() == 2U && decoded(e.states.back().second).enabled == 0U,
+          "re-clicking a module toggles it off");
     e.click(center(layout::vintageVoicing(1)));
-    check(e.states.size() == 1U, "voicing is not offered for the GS950 Unit");
+    check(e.states.size() == 2U, "voicing is not offered for the GS950 Unit");
     e.click(center(layout::vintageModel(1)));
     e.click(center(layout::vintageVoicing(1)));
-    check(e.states.size() == 3U && decoded(e.states.back().second).voicing == 1.0f &&
-          decoded(e.states.back().second).rateHz == sms::dsp::kVintageDrumRateHz, "voicing click");
+    check(e.states.size() == 4U && gsp(e.states.back().second).voicing == 1.0f &&
+          gsp(e.states.back().second).rateHz == sms::dsp::kVintageDrumRateHz, "voicing click");
     const auto drive = center(layout::vintageKnob(2));
     check(e.input.mouse(drive, InputButton::left, true), "knob press");
     e.input.motion({drive.x, drive.y - 20.0f});
     e.input.motion({drive.x, drive.y - 40.0f});
-    check(e.states.size() == 3U && e.session.state().mixerSettings.vintage.driveDb > 0.0f,
+    check(e.states.size() == 4U && e.session.state().mixerSettings.vintage.module[1].driveDb > 0.0f,
           "a pad knob drag shows the value without writing yet");
     e.input.mouse({drive.x, drive.y - 40.0f}, InputButton::left, false);
-    check(e.states.size() == 4U && decoded(e.states.back().second).driveDb > 0.0f,
+    check(e.states.size() == 5U && gsp(e.states.back().second).driveDb > 0.0f,
           "release sends one write for the gesture");
     e.click(drive, InputButton::middle);
-    check(e.states.size() == 5U && decoded(e.states.back().second).driveDb == 0.0f, "middle click resets");
+    check(e.states.size() == 6U && gsp(e.states.back().second).driveDb == 0.0f, "middle click resets");
     e.click(drive);
     check(e.input.mouse(drive, InputButton::left, true), "quick re-press");
     e.input.motion({drive.x, drive.y - 40.0f});
     e.input.mouse({drive.x, drive.y - 40.0f}, InputButton::left, false);
-    check(e.states.size() == 6U && decoded(e.states.back().second).driveDb > 0.0f,
+    check(e.states.size() == 7U && gsp(e.states.back().second).driveDb > 0.0f,
           "a re-drag inside the double-click window still drags");
     e.click(drive);
-    check(e.states.size() == 6U, "one click after a drag does not reset");
-    check(e.input.mouse(drive, InputButton::left, true) && e.states.size() == 6U, "reset waits for release");
+    check(e.states.size() == 7U, "one click after a drag does not reset");
+    check(e.input.mouse(drive, InputButton::left, true) && e.states.size() == 7U, "reset waits for release");
     e.input.mouse(drive, InputButton::left, false);
-    check(e.states.size() == 7U && decoded(e.states.back().second).driveDb == 0.0f,
+    check(e.states.size() == 8U && gsp(e.states.back().second).driveDb == 0.0f,
           "double click resets a vintage knob with one write");
-    e.states.resize(5U);
+    e.states.resize(6U);
     e.input.scroll(drive, 1.0f, false, false, KnobAdjustment::normal);
-    check(e.states.size() == 6U && e.states.back().second.rfind("MX10;", 0U) == 0U &&
-          e.session.state().mixerSettings.vintage.driveDb > 0.0f, "wheel writes a coalescing mixer edit");
+    check(e.states.size() == 7U && e.states.back().second.rfind("MX11;", 0U) == 0U &&
+          e.session.state().mixerSettings.vintage.module[1].driveDb > 0.0f,
+          "wheel writes a coalescing mixer edit");
 
     // Outside click and Escape close without click-through.
     e.states.clear();
@@ -896,20 +967,25 @@ void vintagePopup()
 
     Fixture g;
     check(g.session.acceptState("global_vintage",
-              sms::state::encodeVintageSettings({2.0f, 3.0f, 8.0f, 30000.0f, 0.0f, 0.0f, 1.0f, 0.4f}).c_str()) &&
-          g.session.state().globalVintage.model == 2.0f && g.session.state().globalVintage.bits == 8.0f,
+              sms::state::encodeVintageChain(
+                  sms::dsp::vintageChainFromLegacy({2.0f, 3.0f, 8.0f, 30000.0f, 0.0f, 0.0f, 1.0f, 0.4f})).c_str()) &&
+          g.session.state().globalVintage.enabled == 4U && g.session.state().globalVintage.module[2].bits == 8.0f,
           "a restored global_vintage shows in the UI");
+    check(g.session.acceptState("global_vintage",
+              sms::state::encodeVintageSettings({2.0f, 3.0f, 8.0f, 30000.0f, 0.0f, 0.0f, 1.0f, 0.4f}).c_str()) &&
+          g.session.state().globalVintage.enabled == 4U,
+          "a project saved with the single-model VF1 migrates to that module on");
     g.states.clear();
     g.click(center(layout::globalVintage));
     check(g.session.vintagePopup() == kVintageGlobalTarget, "global button opens the global popup");
     g.click(center(layout::vintageModel(1)));
     check(g.states.size() == 1U && g.states.back().first == "global_vintage" &&
-          decoded(g.states.back().second).model == 1.0f, "global model click persists");
+          decoded(g.states.back().second).enabled == 6U, "global module click persists");
     const auto bits = center(layout::vintageKnob(0));
     check(g.input.mouse(bits, InputButton::left, true), "global knob press");
     g.input.motion({bits.x, bits.y - 40.0f});
     g.input.mouse({bits.x, bits.y - 40.0f}, InputButton::left, false);
-    check(g.states.back().first == "global_vintage" && decoded(g.states.back().second).bits > 8.0f,
+    check(g.states.back().first == "global_vintage" && gsp(g.states.back().second).bits > 12.0f,
           "global knob drag writes global_vintage");
     g.click(center(layout::levelFader(1)));
     check(g.session.vintagePopup() == kVintageGlobalTarget, "a click on the OUT fader does not close the popup");
@@ -972,6 +1048,7 @@ void donateClicks()
 int main()
 {
     vintagePre();
+    vintageChainButtons();
     donateClicks();
     gspLinkage();
     vintagePopup();

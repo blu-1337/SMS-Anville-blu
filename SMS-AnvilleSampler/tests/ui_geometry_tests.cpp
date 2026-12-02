@@ -3162,20 +3162,20 @@ void vintageGeometryAndMapping()
     sms::dsp::VintageSettings pre;
     pre.model = 3.0f;
     for (int knob = 0; knob < kVintageKnobCount; ++knob)
-        check(vintageKnobShown(pre, knob) == (knob == 2 || knob == 4), "PRE shows only DRIVE and MIX");
-    const auto entered = vintageWithModel(sms::dsp::VintageSettings{1.0f}, 3);
-    check(entered.model == 3.0f && entered.voicing == 1.0f && entered.driveDb == 9.0f,
-          "choosing PRE picks a type and some drive");
-    const auto left = vintageWithModel(entered, 1);
-    check(left.model == 1.0f && left.voicing == 3.0f && left.driveDb == 0.0f &&
-              left.rateHz == sms::dsp::kVintageDrumRateHz,
-          "leaving PRE restores a drum voicing and no drive");
+        check(vintageKnobShown(pre, knob) == (knob == 2 || knob == 4 || knob == 6), "PRE shows DRIVE, MIX and OUTPUT");
+    // The chain: PRE drive 9 dB at N-73 by default; a click on PRE switches it on.
+    const auto entered = vintageChainPress(sms::dsp::VintageChain{}, 3);
+    check(entered.enabled == 1U && entered.module[0].voicing == 1.0f && entered.module[0].driveDb == 9.0f,
+          "choosing PRE switches it on with a type and some drive");
     pre.voicing = 13.0f;
-    check(sms::dsp::sanitize(pre).voicing == 13.0f && sms::dsp::sanitize(vintageWithModel(pre, 1)).voicing == 3.0f,
+    check(sms::dsp::sanitize(pre).voicing == 13.0f && sms::dsp::sanitize(sms::dsp::VintageSettings{1.0f, 13.0f}).voicing == 5.0f,
           "a PRE type up to 13 survives sanitising; other models clamp to a voicing");
     char preLabel[48];
     vintageButtonText(preLabel, sizeof(preLabel), entered, false);
     check(std::string(preLabel) == "VINTAGE: PRE N-73", "PRE shows its type on the button");
+    for (int i = 0; i < kVintageKnobCount; ++i)
+        check(within(layout::vintageKnob(i), layout::vintagePanel) && apart(layout::vintageKnob(i), layout::vintageClose),
+              "all seven knobs fit inside the popup");
 
     sms::dsp::VintageSettings drum;
     drum.model = 1.0f;
@@ -3189,19 +3189,25 @@ void vintageGeometryAndMapping()
     }
     check(std::abs(vintageWithKnob(drum, 1, 0.5f).rateHz - std::sqrt(4000.0f * 48000.0f)) < 1.0f,
           "rate knob is logarithmic");
-    drum.rateHz = 9000.0f;
-    const auto rack = vintageWithModel(drum, 2);
+    const auto rack = sms::dsp::defaultVintageModule(2);
     check(rack.model == 2.0f && rack.rateHz == 40000.0f && vintageKnobShown(rack, 5),
-          "a model change resets the rate to that model's default");
-    check(vintageWithModel(rack, 1).rateHz == sms::dsp::kVintageDrumRateHz, "drum default rate");
+          "each module starts from its model's default rate");
+    check(sms::dsp::defaultVintageModule(1).rateHz == sms::dsp::kVintageDrumRateHz, "drum default rate");
     for (int knob = 0; knob < kVintageKnobCount; ++knob)
         check(!vintageKnobShown({}, knob), "no knobs while the model is Off");
     char label[48];
-    vintageButtonText(label, sizeof(label), {}, false);
+    vintageButtonText(label, sizeof(label), sms::dsp::VintageChain{}, false);
     check(std::string(label) == "VINTAGE: OFF", "off label");
-    vintageButtonText(label, sizeof(label), rack, false);
+    auto chain = vintageChainPress(sms::dsp::VintageChain{}, 2);
+    vintageButtonText(label, sizeof(label), chain, false);
     check(std::string(label) == "VINTAGE: GS950 Unit", "global label");
-    vintageButtonText(label, sizeof(label), drum, true);
+    chain = vintageChainPress(vintageChainPress(sms::dsp::VintageChain{}, 1), 3);
+    vintageButtonText(label, sizeof(label), chain, true);
+    check(std::string(label) == "FX: PRE+GSP", "several modules read as a list");
+    chain = vintageChainPress(chain, 2);
+    vintageButtonText(label, sizeof(label), chain, false);
+    check(std::string(label) == "VINTAGE: PRE+GSP+GS950", "all three read in chain order");
+    vintageButtonText(label, sizeof(label), vintageChainPress(sms::dsp::VintageChain{}, 1), true);
     check(std::string(label) == "FX: GSP1200 Sampler", "pad label uses a shorter prefix");
 }
 

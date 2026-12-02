@@ -23,6 +23,8 @@ inline constexpr float kVintageMaximumRateHz = 48000.0f;
 inline constexpr float kVintageMaximumDriveDb = 24.0f;
 inline constexpr float kVintagePreMaximumDriveDb = 3.0f * kVintageMaximumDriveDb; // PRE: 72 dB
 inline constexpr float kVintageMaximumToneOctaves = 2.0f;
+inline constexpr float kVintageMinimumOutputDb = -24.0f; // per-module OUTPUT, after the module
+inline constexpr float kVintageMaximumOutputDb = 12.0f;
 inline constexpr int kVintageVoicingCount = 6;
 
 struct VintageSettings {
@@ -34,6 +36,7 @@ struct VintageSettings {
     float toneOctaves = 0.0f; // -2..2, scales every model filter cutoff
     float mix = 1.0f;        // 0..1
     float resonance = 0.0f;  // 0..1, rack model only; 0 = authentic non-resonant Butterworth
+    float outputDb = 0.0f;   // -24..+12, module OUTPUT after the module (1.3.12), appended
 
     friend bool operator==(const VintageSettings&, const VintageSettings&) = default;
 };
@@ -74,6 +77,8 @@ struct VintageSettings {
                                    -kVintageMaximumToneOctaves, kVintageMaximumToneOctaves);
     value.mix = std::clamp(finiteOr(value.mix, defaults.mix), 0.0f, 1.0f);
     value.resonance = std::clamp(finiteOr(value.resonance, defaults.resonance), 0.0f, 1.0f);
+    value.outputDb = std::clamp(finiteOr(value.outputDb, defaults.outputDb), kVintageMinimumOutputDb,
+                                kVintageMaximumOutputDb);
     return value;
 }
 

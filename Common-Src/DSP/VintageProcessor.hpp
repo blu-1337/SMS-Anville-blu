@@ -266,6 +266,7 @@ public:
         tone_.to(settings.toneOctaves, rampTicks_);
         resonance_.to(settings.resonance, rampTicks_);
         mix_.to(settings.mix, rampSamples_);
+        outGain_.to(std::pow(10.0f, settings.outputDb * 0.05f), rampSamples_);
         if (immediate || idle_ || bypassed_)
             snapRamps();
         if (immediate || idle_)
@@ -317,6 +318,7 @@ public:
             control();
         }
         mix_.advance();
+        outGain_.advance();
         const float in[2]{left, right};
         float out[2];
         run(lanes_[current_], in, out);
@@ -331,8 +333,8 @@ public:
                 bypassed_ = lanes_[current_].key == 0 && targetKey_ == 0;
             }
         }
-        left = out[0];
-        right = out[1];
+        left = out[0] * outGain_.value;
+        right = out[1] * outGain_.value;
         if (bus_ && silentFrames_ >= idleFrames_ &&
             std::abs(out[0]) < 1.0e-6f && std::abs(out[1]) < 1.0e-6f) {
             // Tail is below -120 dB: drop it and skip work until audio returns.
@@ -389,6 +391,7 @@ private:
         tone_.snap();
         resonance_.snap();
         mix_.snap();
+        outGain_.snap();
     }
 
     void jumpToTarget() noexcept
@@ -550,6 +553,7 @@ private:
     vintage_detail::Ramp tone_{};
     vintage_detail::Ramp resonance_{};
     vintage_detail::Ramp mix_{1.0f, 1.0f};
+    vintage_detail::Ramp outGain_{1.0f, 1.0f}; // linear module OUTPUT gain
     vintage_detail::Drive driveStage_{};
     float scale_ = 2048.0f;
     float inverse_ = 1.0f / 2048.0f;

@@ -132,7 +132,7 @@ public:
     /** A knob reset (RS1): a full mixer write that is always its own step. */
     void applyPadReset(std::uint32_t pad, const sms::dsp::SampleMixerSettings& mixer,
                        std::mutex& mutation, Clock::time_point now);
-    void applyPadVintage(std::uint32_t pad, const sms::dsp::VintageSettings& vintage,
+    void applyPadVintage(std::uint32_t pad, const sms::dsp::VintageChain& vintage,
                          std::mutex& mutation, Clock::time_point now);
     /** Pad GSP buttons: flips only that flag and publishes "GS1;0|1"; every click is its own step. */
     void togglePadGsp(std::uint32_t pad, std::mutex& mutation, Clock::time_point now);

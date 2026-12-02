@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DSP/VintageChain.hpp"
 #include "DSP/VintageSettings.hpp"
 
 #include <cmath>
@@ -45,6 +46,55 @@ namespace sms::state {
         return false;
     destination = dsp::sanitize(dsp::VintageSettings{values[0], values[1], values[2], values[3],
                                                      values[4], values[5], values[6], values[7]});
+    return true;
+}
+
+/** Vintage chain (1.3.12): "VC1;enabled;remembered;" then per module (PRE, GSP1200, GS950) voicing,
+ * bits, rate, drive, tone, mix, resonance, output. Also accepts a legacy "VF1" single model, which
+ * becomes that module switched on. */
+[[nodiscard]] inline std::string encodeVintageChain(const dsp::VintageChain& chain)
+{
+    float values[dsp::kVintageChainFloats];
+    dsp::vintageChainToFloats(chain, values);
+    std::string encoded = "VC1";
+    char field[32];
+    for (const float value : values) {
+        std::snprintf(field, sizeof(field), ";%.9g", value);
+        encoded += field;
+    }
+    return encoded;
+}
+
+[[nodiscard]] inline bool decodeVintageChain(const char* const encoded, dsp::VintageChain& destination) noexcept
+{
+    if (encoded == nullptr)
+        return false;
+    if (std::strncmp(encoded, "VF1;", 4U) == 0) {
+        dsp::VintageSettings legacy;
+        if (!decodeVintageSettings(encoded, legacy))
+            return false;
+        destination = dsp::vintageChainFromLegacy(legacy);
+        return true;
+    }
+    if (std::strncmp(encoded, "VC1;", 4U) != 0)
+        return false;
+    const char* cursor = encoded + 4U;
+    float values[dsp::kVintageChainFloats]{};
+    for (std::size_t index = 0; index < dsp::kVintageChainFloats; ++index) {
+        char* end = nullptr;
+        values[index] = std::strtof(cursor, &end);
+        if (end == cursor || !std::isfinite(values[index]))
+            return false;
+        cursor = end;
+        if (index + 1U != dsp::kVintageChainFloats) {
+            if (*cursor != ';')
+                return false;
+            ++cursor;
+        }
+    }
+    if (*cursor != '\0')
+        return false;
+    destination = dsp::vintageChainFromFloats(values);
     return true;
 }
 

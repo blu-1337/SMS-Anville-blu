@@ -191,7 +191,7 @@ sms::dsp::SampleMixerSettings PlaybackVoice::entropyFilters(
     return shifted;
 }
 
-void PlaybackVoice::configureVintage(const sms::dsp::VintageSettings& settings,
+void PlaybackVoice::configureVintage(const sms::dsp::VintageChain& settings,
                                      const double sampleRate, bool fresh) noexcept {
     if (vintageRate_ != sampleRate) {
         vintageRate_ = sampleRate;
@@ -214,8 +214,7 @@ void PlaybackVoice::configureGsp(const Parameters& parameters, const bool fresh)
                                                        : parameters.sampleRate;
     const bool flag = parameters.mixer.gsp >= 0.5f || parameters.global.gsp;
     const auto& vintage = parameters.mixer.vintage;
-    const bool drum = sms::dsp::vintageAudible(vintage) &&
-        sms::dsp::vintageModel(vintage) == sms::dsp::VintageModel::drum12;
+    const bool drum = sms::dsp::vintageDrumAudible(vintage);
     gspTarget_ = flag || drum ? 1.0f : 0.0f;
     // Keep the last quantiser choice while the read fades out, so switching off does not step.
     if (gspTarget_ > 0.0f || fresh)

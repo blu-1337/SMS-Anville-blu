@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DSP/SampleMixerSettings.hpp"
+#include "VintageSettingsCodec.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -10,23 +11,25 @@
 
 namespace sms::state {
 
-/** MX10 = the twelve MX7 fields, the eight VintageSettings fields in declaration order (MX8),
- * the GSP flag (MX9), then the ENTROPY amount. */
+/** MX11 = the twelve MX7 fields, the GSP flag, the ENTROPY amount, then the 26 vintage chain floats
+ * (enabled, remembered, three modules of eight). MX8-MX10 carried one VintageSettings after the
+ * twelve fields (MX9 added the GSP flag, MX10 ENTROPY): they decode as that model switched on. */
 [[nodiscard]] inline std::string encodeSampleMixerSettings(
     const dsp::SampleMixerSettings& requested)
 {
     const auto settings = dsp::sanitize(requested);
-    const auto& v = settings.vintage;
-    char encoded[512]{};
-    std::snprintf(encoded, sizeof(encoded),
-                  "MX10;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;"
-                  "%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g",
+    char encoded[640]{};
+    int length = std::snprintf(encoded, sizeof(encoded),
+                  "MX11;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g",
                   settings.gainDecibels, settings.pan, settings.tuneSemitones,
                   settings.lowpass, settings.highpass, settings.filterSlope, settings.dirty,
                   settings.reverse, settings.globalMixer, settings.chokeGroup,
-                  settings.outputBus, settings.holdLoop,
-                  v.model, v.voicing, v.bits, v.rateHz, v.driveDb, v.toneOctaves, v.mix,
-                  v.resonance, settings.gsp, settings.entropy);
+                  settings.outputBus, settings.holdLoop, settings.gsp, settings.entropy);
+    float chain[dsp::kVintageChainFloats];
+    dsp::vintageChainToFloats(settings.vintage, chain);
+    for (const float value : chain)
+        length += std::snprintf(encoded + length, sizeof(encoded) - static_cast<std::size_t>(length),
+                                ";%.9g", value);
     return encoded;
 }
 
@@ -37,7 +40,10 @@ namespace sms::state {
         return false;
     int version = 0;
     const char* cursor = encoded + 2U;
-    if (std::strncmp(cursor, "10;", 3U) == 0) {
+    if (std::strncmp(cursor, "11;", 3U) == 0) {
+        version = 11;
+        cursor += 3U;
+    } else if (std::strncmp(cursor, "10;", 3U) == 0) {
         version = 10;
         cursor += 3U;
     } else if (cursor[0] >= '1' && cursor[0] <= '9' && cursor[1] == ';') {
@@ -49,6 +55,47 @@ namespace sms::state {
     // Slot 11 = hold loop: states older than MX7 had no such field and always looped, so they decode as On.
     // Slots 12-19 = vintage FX: states older than MX8 decode Off (the defaults).
     // Slot 20 = GSP: states older than MX9 decode Off. Slot 21 = ENTROPY: older than MX10 decode 0.
+    if (version == 11) {
+        float head[14]{};
+        float chain[dsp::kVintageChainFloats]{};
+        constexpr std::size_t total = 14U + dsp::kVintageChainFloats;
+        for (std::size_t index = 0; index < total; ++index) {
+            char* end = nullptr;
+            const float value = std::strtof(cursor, &end);
+            if (end == cursor || !std::isfinite(value))
+                return false;
+            if (index < 14U)
+                head[index] = value;
+            else
+                chain[index - 14U] = value;
+            cursor = end;
+            if (index + 1U != total) {
+                if (*cursor != ';')
+                    return false;
+                ++cursor;
+            }
+        }
+        if (*cursor != '\0')
+            return false;
+        dsp::SampleMixerSettings decoded;
+        decoded.gainDecibels = head[0];
+        decoded.pan = head[1];
+        decoded.tuneSemitones = head[2];
+        decoded.lowpass = head[3];
+        decoded.highpass = head[4];
+        decoded.filterSlope = head[5];
+        decoded.dirty = head[6];
+        decoded.reverse = head[7];
+        decoded.globalMixer = head[8];
+        decoded.chokeGroup = head[9];
+        decoded.outputBus = head[10];
+        decoded.holdLoop = head[11];
+        decoded.gsp = head[12];
+        decoded.entropy = head[13];
+        decoded.vintage = dsp::vintageChainFromFloats(chain);
+        destination = dsp::sanitize(decoded);
+        return true;
+    }
     const dsp::VintageSettings off{};
     float values[22]{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f,
                      off.model, off.voicing, off.bits, off.rateHz, off.driveDb,
@@ -82,8 +129,8 @@ namespace sms::state {
     decoded.chokeGroup = values[9];
     decoded.outputBus = values[10];
     decoded.holdLoop = values[11];
-    decoded.vintage = {values[12], values[13], values[14], values[15], values[16], values[17],
-                       values[18], values[19]};
+    decoded.vintage = dsp::vintageChainFromLegacy(dsp::VintageSettings{
+        values[12], values[13], values[14], values[15], values[16], values[17], values[18], values[19]});
     decoded.gsp = values[20];
     decoded.entropy = values[21];
     destination = dsp::sanitize(decoded);

@@ -262,7 +262,7 @@ protected:
             }
         }
         if (std::strcmp(key, kGlobalVintageKey) == 0)
-            return String(sms::state::encodeVintageSettings(sampler_.globalVintage()).c_str());
+            return String(sms::state::encodeVintageChain(sampler_.globalVintage()).c_str());
         if (std::strcmp(key, kGlobalGspKey) == 0)
             return String(sampler_.globalGsp() ? "1" : "0");
         if (std::strcmp(key, kGlobalEntropyKey) == 0) {
@@ -427,12 +427,12 @@ protected:
         }
         if (std::strcmp(key, kGlobalVintageKey) == 0) {
             // Durable, not undoable; an empty or malformed value (older projects) means Off.
-            sms::dsp::VintageSettings settings;
-            if (!sms::state::decodeVintageSettings(value, settings))
+            sms::dsp::VintageChain settings;
+            if (!sms::state::decodeVintageChain(value, settings))
                 settings = {};
             const std::lock_guard lock(globalVintageMutex_);
             sampler_.setGlobalVintage(settings);
-            const auto encoded = sms::state::encodeVintageSettings(settings);
+            const auto encoded = sms::state::encodeVintageChain(settings);
             publishUiState(key, encoded.c_str());
             return;
         }
@@ -594,8 +594,8 @@ protected:
                 return;
             }
             // Vintage popup click or gesture: only those fields, one undo step.
-            sms::dsp::VintageSettings vintage;
-            if (sms::state::decodeVintageSettings(value, vintage)) {
+            sms::dsp::VintageChain vintage;
+            if (sms::state::decodeVintageChain(value, vintage)) {
                 undo_.applyPadVintage(pad, vintage, padWorkflows_.mutationMutex(), UndoClock::now());
                 return;
             }

@@ -513,8 +513,8 @@ bool SamplerUiSession::acceptState(const char *key, const char *value)
     }
 
     if (std::strcmp(key, kGlobalVintageKey) == 0) {
-        sms::dsp::VintageSettings settings;
-        if (!sms::state::decodeVintageSettings(value, settings))
+        sms::dsp::VintageChain settings;
+        if (!sms::state::decodeVintageChain(value, settings))
             settings = {};
         fState.globalVintage = settings;
         fHost.repaintUi();
@@ -1425,7 +1425,24 @@ void SamplerUiSession::openVintage(const int target)
     closeTuneMenu();
     fState.vintagePopup = target;
     reconcileVintagePopup();
+    if (const auto chain = vintageSettings(target); chain.enabled != 0U && !sms::dsp::vintageModuleOn(chain, fState.vintageModule))
+        for (int module = 0; module < sms::dsp::kVintageModuleCount; ++module)
+            if (sms::dsp::vintageModuleOn(chain, module)) {
+                fState.vintageModule = module;
+                break;
+            }
     fHost.repaintUi();
+}
+
+void SamplerUiSession::selectVintageModule(const int module) noexcept
+{
+    fState.vintageModule = std::clamp(module, 0, sms::dsp::kVintageModuleCount - 1);
+}
+
+sms::dsp::VintageSettings SamplerUiSession::vintageModuleSettings(const int target) const noexcept
+{
+    return vintageSettings(target).module[static_cast<std::size_t>(
+        std::clamp(fState.vintageModule, 0, sms::dsp::kVintageModuleCount - 1))];
 }
 
 void SamplerUiSession::closeVintage()
@@ -1441,25 +1458,25 @@ bool SamplerUiSession::vintageReady(const int target) const noexcept
             fState.mixerSettingsPad == target);
 }
 
-sms::dsp::VintageSettings SamplerUiSession::vintageSettings(const int target) const noexcept
+sms::dsp::VintageChain SamplerUiSession::vintageSettings(const int target) const noexcept
 {
     return target == kVintageGlobalTarget ? fState.globalVintage : fState.mixerSettings.vintage;
 }
 
-void SamplerUiSession::previewVintage(const int target, const sms::dsp::VintageSettings &settings)
+void SamplerUiSession::previewVintage(const int target, const sms::dsp::VintageChain &settings)
 {
     if (target == kVintageGlobalTarget) {
         fState.globalVintage = sms::dsp::sanitize(settings);
         if (fCapabilities.stateTransport)
             fHost.sendUiState(kGlobalVintageKey,
-                              sms::state::encodeVintageSettings(fState.globalVintage));
+                              sms::state::encodeVintageChain(fState.globalVintage));
     } else if (vintageReady(target)) {
         fState.mixerSettings.vintage = sms::dsp::sanitize(settings);
     }
     fHost.repaintUi();
 }
 
-void SamplerUiSession::commitVintage(const int target, const sms::dsp::VintageSettings &settings)
+void SamplerUiSession::commitVintage(const int target, const sms::dsp::VintageChain &settings)
 {
     if (target == kVintageGlobalTarget) {
         previewVintage(target, settings);
@@ -1475,11 +1492,11 @@ void SamplerUiSession::commitVintage(const int target, const sms::dsp::VintageSe
     }
     if (fCapabilities.stateTransport)
         fHost.sendUiState(kPadMixerStateKeys[static_cast<std::size_t>(target)].c_str(),
-                          sms::state::encodeVintageSettings(settings));
+                          sms::state::encodeVintageChain(settings));
     fHost.repaintUi();
 }
 
-void SamplerUiSession::adjustVintage(const int target, const sms::dsp::VintageSettings &settings)
+void SamplerUiSession::adjustVintage(const int target, const sms::dsp::VintageChain &settings)
 {
     if (target == kVintageGlobalTarget) {
         previewVintage(target, settings);

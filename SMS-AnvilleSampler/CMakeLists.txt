@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(SMSAnvilleSampler VERSION 1.3.11 LANGUAGES C CXX)
+project(SMSAnvilleSampler VERSION 1.3.12 LANGUAGES C CXX)
 set(ANVILLESAMPLER_PRERELEASE "")
 set(ANVILLESAMPLER_RELEASE_VERSION "${PROJECT_VERSION}")
 if(NOT ANVILLESAMPLER_PRERELEASE STREQUAL "")
@@ -347,6 +347,9 @@ foreach(legal_path IN LISTS anvillesampler_legal_paths)
 endforeach()
 
 if(BUILD_TESTING)
+  if(MSVC) # test executables build whole engines on the stack (64 pads, each with its vintage chain)
+    add_link_options(/STACK:8388608)
+  endif()
   add_test(NAME packaged-licenses
     COMMAND "${CMAKE_COMMAND}" "-DLEGAL_SOURCE=${anvillesampler_legal_source}"
       "-DLEGAL_PATHS=${anvillesampler_legal_paths}"
@@ -490,9 +493,6 @@ if(BUILD_TESTING)
 
   add_executable(anvillesampler_core_tests tests/core_tests.cpp)
   target_link_libraries(anvillesampler_core_tests PRIVATE anvillesampler_core)
-  if(MSVC) # the tests build whole engines on the stack (64 pads, each with its vintage chain)
-    target_link_options(anvillesampler_core_tests PRIVATE /STACK:8388608)
-  endif()
   add_test(NAME sampler-core COMMAND anvillesampler_core_tests)
 
   add_executable(anvillesampler_main_sample_core_tests tests/main_sample_core_tests.cpp)
@@ -506,6 +506,10 @@ if(BUILD_TESTING)
   add_executable(anvillesampler_vintage_processor_tests tests/vintage_processor_tests.cpp)
   target_link_libraries(anvillesampler_vintage_processor_tests PRIVATE anvillesampler_core)
   add_test(NAME vintage-processor COMMAND anvillesampler_vintage_processor_tests)
+
+  add_executable(anvillesampler_vintage_chain_tests tests/vintage_chain_tests.cpp)
+  target_link_libraries(anvillesampler_vintage_chain_tests PRIVATE anvillesampler_core)
+  add_test(NAME vintage-chain COMMAND anvillesampler_vintage_chain_tests)
 
   add_executable(anvillesampler_gsp_pitch_tests tests/gsp_pitch_tests.cpp)
   target_link_libraries(anvillesampler_gsp_pitch_tests PRIVATE anvillesampler_core)

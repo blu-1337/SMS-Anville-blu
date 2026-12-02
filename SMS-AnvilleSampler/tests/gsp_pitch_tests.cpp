@@ -168,8 +168,10 @@ void drumModelDropRepeats()
     Source source(48000U, 3000.0);
     auto drum = source.parameters;
     drum.mixer.tuneSemitones = -5.0f;
-    drum.mixer.vintage.model = 1.0f;
-    drum.mixer.vintage.voicing = 5.0f; // Raw: no output filter
+    sms::dsp::VintageSettings drumModel;
+    drumModel.model = 1.0f;
+    drumModel.voicing = 5.0f; // Raw: no output filter
+    drum.mixer.vintage = sms::dsp::vintageChainFromLegacy(drumModel);
     auto both = drum;
     both.mixer.gsp = 1.0f;
     const auto alone = source.render(drum, 12000U);
@@ -179,7 +181,8 @@ void drumModelDropRepeats()
         worst = std::max(worst, std::abs(static_cast<double>(alone[i]) - withFlag[i]));
     check(worst < 2.0 / 2048.0, "the drum model reads like GSP without pressing GSP");
     auto rack = drum;
-    rack.mixer.vintage.model = 2.0f;
+    drumModel.model = 2.0f;
+    rack.mixer.vintage = sms::dsp::vintageChainFromLegacy(drumModel);
     auto rackGsp = rack;
     rackGsp.mixer.gsp = 1.0f;
     check(source.render(rack, 12000U) != source.render(rackGsp, 12000U),

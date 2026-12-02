@@ -25,7 +25,7 @@ void drawVintageButton(const ViewRenderContext& ctx, const bool pad)
     char label[48];
     vintageButtonText(label, sizeof(label), settings, pad);
     segment(ctx, pad ? uiLayout::padVintage : uiLayout::globalVintage, label,
-            settings.model >= 0.5f,
+            settings.enabled != 0U,
             pad ? InteractiveType::padVintage : InteractiveType::globalVintage, 0);
 }
 
@@ -62,37 +62,49 @@ void drawVintagePanel(const ViewRenderContext& ctx)
     caption(box.x + 16.0f, uiLayout::vintageClose.y + 12.0f, title);
     segment(ctx, uiLayout::vintageClose, "X", false, InteractiveType::vintageClose, 0);
 
-    const int model = static_cast<int>(settings.model);
-    for (int i = 0; i < uiLayout::vintageModelCount; ++i)
-        segment(ctx, uiLayout::vintageModel(i), vintageModelName(i), model == i,
-                InteractiveType::vintageModel, i);
-    if (model == 0) {
-        caption(box.x + 16.0f, uiLayout::vintageKnob(0).y + 24.0f,
-                "Choose a model to colour the sound.");
-        return;
+    // OFF lights while nothing is on; each module button is an independent toggle (order PRE, GSP, GS950).
+    const int selected = std::clamp(ctx.state.vintageModule, 0, sms::dsp::kVintageModuleCount - 1);
+    for (int i = 0; i < uiLayout::vintageModelCount; ++i) {
+        const int module = vintageModuleOfModel(i);
+        const bool on = module < 0 ? settings.enabled == 0U : sms::dsp::vintageModuleOn(settings, module);
+        const char* const name = module < 0 && settings.enabled == 0U && settings.remembered != 0U
+                                     ? "OFF (restore)" : vintageModelName(i);
+        segment(ctx, uiLayout::vintageModel(i), name, on, InteractiveType::vintageModel, i);
+        if (module == selected) { // the module whose controls are shown below
+            const auto cell = uiLayout::vintageModel(i);
+            ctx.canvas.beginPath();
+            ctx.canvas.rect(cell.x + 6.0f, cell.y + cell.height + 1.0f, cell.width - 12.0f, 2.0f);
+            ctx.canvas.fillColor(colors.controlAccent);
+            ctx.canvas.fill();
+        }
     }
+    const auto module = settings.module[static_cast<std::size_t>(selected)];
+    const int model = static_cast<int>(module.model);
+    if (!sms::dsp::vintageModuleOn(settings, selected))
+        caption(box.x + 16.0f, box.y + box.height - 14.0f,
+                "This module is off: click its button above to switch it on.");
     if (model == 1) {
         constexpr const char* voicings[]{"SWEEP", "DARK", "MID", "OPEN", "BRIGHT", "RAW"};
         for (int i = 0; i < sms::dsp::kVintageVoicingCount; ++i)
             segment(ctx, uiLayout::vintageVoicing(i), voicings[i],
-                    static_cast<int>(settings.voicing) == i, InteractiveType::vintageVoicing, i);
+                    static_cast<int>(module.voicing) == i, InteractiveType::vintageVoicing, i);
     }
     if (model == 3) {
         for (int slot = 0; slot < static_cast<int>(uiLayout::vintagePreSlotType.size()); ++slot) {
             const int type = uiLayout::vintagePreSlotType[static_cast<std::size_t>(slot)];
             segment(ctx, uiLayout::vintagePreType(slot),
                     sms::dsp::kPreampLabels[static_cast<std::size_t>(type)],
-                    static_cast<int>(settings.voicing) == type, InteractiveType::vintageVoicing, type);
+                    static_cast<int>(module.voicing) == type, InteractiveType::vintageVoicing, type);
         }
     }
-    constexpr const char* names[]{"BITS", "RATE", "DRIVE", "TONE", "MIX", "RESONANCE"};
+    constexpr const char* names[]{"BITS", "RATE", "DRIVE", "TONE", "MIX", "RESONANCE", "OUTPUT"};
     for (int knob = 0; knob < kVintageKnobCount; ++knob) {
-        if (!vintageKnobShown(settings, knob))
+        if (!vintageKnobShown(module, knob))
             continue;
         char value[24];
-        vintageKnobText(value, sizeof(value), settings, knob);
+        vintageKnobText(value, sizeof(value), module, knob);
         drawMixerKnob(ctx, uiLayout::vintageKnob(knob), InteractiveType::vintageKnob, knob,
-                      names[knob], vintageKnobFraction(settings, knob), 0.0f, 1.0f, value);
+                      names[knob], vintageKnobFraction(module, knob), 0.0f, 1.0f, value);
     }
 }
 

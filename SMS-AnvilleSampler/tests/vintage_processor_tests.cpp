@@ -364,14 +364,14 @@ void engineIntegration()
     reference->setAuxOutputs(a.aux.data());
     roundTrip->setAuxOutputs(b.aux.data());
     wet->setAuxOutputs(c.aux.data());
-    roundTrip->setGlobalVintage({2.0f, 3.0f, 8.0f, 20000.0f, 6.0f, 0.0f, 1.0f, 0.3f});
+    roundTrip->setGlobalVintage(sms::dsp::vintageChainFromLegacy({2.0f, 3.0f, 8.0f, 20000.0f, 6.0f, 0.0f, 1.0f, 0.3f}));
     for (int block = 0; block < 4; ++block)
         roundTrip->process(nullptr, nullptr, b.left(), b.right(), 256U);
-    roundTrip->setGlobalVintage({0.0f, 3.0f, 8.0f, 20000.0f, 6.0f, 0.0f, 1.0f, 0.3f});
+    roundTrip->setGlobalVintage(sms::dsp::vintageChainFromLegacy({0.0f, 3.0f, 8.0f, 20000.0f, 6.0f, 0.0f, 1.0f, 0.3f}));
     for (int block = 0; block < 4; ++block) // 10 ms fade = 480 frames
         roundTrip->process(nullptr, nullptr, b.left(), b.right(), 256U);
-    wet->setGlobalVintage({1.0f, 1.0f, 8.0f, 12000.0f, 0.0f, 0.0f, 1.0f, 0.0f});
-    check(roundTrip->globalVintage().model == 0.0f && wet->globalVintage().bits == 8.0f,
+    wet->setGlobalVintage(sms::dsp::vintageChainFromLegacy({1.0f, 1.0f, 8.0f, 12000.0f, 0.0f, 0.0f, 1.0f, 0.0f}));
+    check(roundTrip->globalVintage().enabled == 0U && wet->globalVintage().module[1].bits == 8.0f,
           "the engine reports the requested global vintage");
     playAll(*reference, a);
     playAll(*roundTrip, b);

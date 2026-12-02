@@ -196,13 +196,17 @@ class SamplerUiSession final : private ChopEditorHost, private PadActionHost,
     void openVintage(int target);
     void closeVintage();
     [[nodiscard]] bool vintageReady(int target) const noexcept;
-    [[nodiscard]] sms::dsp::VintageSettings vintageSettings(int target) const noexcept;
+    /** The popup shows one module at a time: the one clicked last (UI only, not saved). */
+    [[nodiscard]] int vintageModule() const noexcept { return fState.vintageModule; }
+    void selectVintageModule(int module) noexcept;
+    [[nodiscard]] sms::dsp::VintageSettings vintageModuleSettings(int target) const noexcept;
+    [[nodiscard]] sms::dsp::VintageChain vintageSettings(int target) const noexcept;
     /** Knob drag: the global value is audible at once; a pad value is only shown. */
-    void previewVintage(int target, const sms::dsp::VintageSettings& settings);
+    void previewVintage(int target, const sms::dsp::VintageChain& settings);
     /** Click or finished gesture: one write (one undo step for a pad). */
-    void commitVintage(int target, const sms::dsp::VintageSettings& settings);
+    void commitVintage(int target, const sms::dsp::VintageChain& settings);
     /** Wheel notch: a pad edit that coalesces like other knob edits. */
-    void adjustVintage(int target, const sms::dsp::VintageSettings& settings);
+    void adjustVintage(int target, const sms::dsp::VintageChain& settings);
 
   private:
     [[nodiscard]] static int clampPad(float value);

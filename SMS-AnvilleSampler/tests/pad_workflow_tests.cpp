@@ -2352,7 +2352,7 @@ void padVintageTravelsWithPad()
         fixture.engine.snapshotPadSettings(pad, playback, mixer);
         return mixer.vintage;
     };
-    const sms::dsp::VintageSettings drum{1.0f, 0.0f, 10.0f, 20000.0f, 6.0f, 0.5f, 0.75f, 0.0f};
+    const auto drum = sms::dsp::vintageChainFromLegacy({1.0f, 0.0f, 10.0f, 20000.0f, 6.0f, 0.5f, 0.75f, 0.0f});
     const auto gspOf = [&](const std::uint32_t pad) {
         sms::dsp::SamplePlaybackSettings playback;
         sms::dsp::SampleMixerSettings mixer;
@@ -2366,7 +2366,7 @@ void padVintageTravelsWithPad()
                 [&] { fixture.engine.restorePadMixerSettings(4U, mixer); });
     check(undo.undoDepth() == 1U && vintageOf(4U) == drum, "a vintage edit is one undo step");
     auto voiced = drum;
-    voiced.voicing = 2.0f;
+    voiced.module[1].voicing = 2.0f;
     undo.applyPadVintage(4U, voiced, mutation, at(10));
     undo.applyPadVintage(4U, drum, mutation, at(20));
     check(undo.undoDepth() == 3U && vintageOf(4U) == drum && gspOf(4U) == 1.0f,
@@ -2378,7 +2378,7 @@ void padVintageTravelsWithPad()
     fixture.engine.applyPendingState(); // the audio block that publishes staged settings
     undo.record(UndoController::Kind::action, at(100),
                 [&] { fixture.pads.handlePadStructureRequest("PS1;W;4;7"); });
-    check(vintageOf(7U) == drum && vintageOf(4U) == sms::dsp::VintageSettings{},
+    check(vintageOf(7U) == drum && vintageOf(4U) == sms::dsp::VintageChain{},
           "swap moves the vintage settings with the pad");
     check(gspOf(7U) == 1.0f && gspOf(4U) == 0.0f, "swap moves the GSP flag with the pad");
     fixture.pads.handlePadClipboardRequest(encodePadClipboardRequest(PadClipboardAction::copy, 7U));
@@ -2389,7 +2389,7 @@ void padVintageTravelsWithPad()
     undo.undo();
     undo.undo();
     undo.undo();
-    check(vintageOf(4U) == sms::dsp::VintageSettings{} && vintageOf(7U) == sms::dsp::VintageSettings{},
+    check(vintageOf(4U) == sms::dsp::VintageChain{} && vintageOf(7U) == sms::dsp::VintageChain{},
           "undo restores vintage Off");
     check(gspOf(4U) == 0.0f && gspOf(7U) == 0.0f, "undo restores GSP Off");
 

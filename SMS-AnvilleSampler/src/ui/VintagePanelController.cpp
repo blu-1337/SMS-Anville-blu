@@ -2,7 +2,13 @@
 
 namespace midichopper::ui {
 
-void VintagePanelController::commit(const int target, const sms::dsp::VintageSettings& next)
+sms::dsp::VintageChain VintagePanelController::withModule(
+    const int target, const sms::dsp::VintageSettings& module) const noexcept
+{
+    return vintageChainWithModule(fSession.vintageSettings(target), fSession.vintageModule(), module);
+}
+
+void VintagePanelController::commit(const int target, const sms::dsp::VintageChain& next)
 {
     if (next != fSession.vintageSettings(target))
         fSession.commitVintage(target, next);
@@ -24,10 +30,11 @@ void VintagePanelController::press(const sms::ui::InteractiveTarget clicked,
     }
     if (!fSession.vintageReady(popup))
         return;
-    const auto current = fSession.vintageSettings(popup);
+    const auto chain = fSession.vintageSettings(popup);
+    const auto current = fSession.vintageModuleSettings(popup);
     if (knob && middle) {
         fDragKnob = -1;
-        commit(popup, vintageWithDefault(current, clicked.index));
+        commit(popup, withModule(popup, vintageWithDefault(current, clicked.index)));
         return;
     }
     if (!left)
@@ -36,15 +43,20 @@ void VintagePanelController::press(const sms::ui::InteractiveTarget clicked,
         fDoubleClick.knobPress(clicked, position, milliseconds);
         fDragKnob = clicked.index;
         fDragPopup = popup;
+        fDragModule = fSession.vintageModule();
         fDragStartY = position.y;
         fDragStart = fDragValue = current;
         fDragAdjustment = adjustment;
     } else if (isTarget(clicked, InteractiveType::vintageModel)) {
-        commit(popup, vintageWithModel(current, clicked.index));
+        // OFF is the memory bypass; a module button toggles it and shows its controls.
+        const int module = vintageModuleOfModel(clicked.index);
+        if (module >= 0)
+            fSession.selectVintageModule(module);
+        commit(popup, vintageChainPress(chain, clicked.index));
     } else if (isTarget(clicked, InteractiveType::vintageVoicing)) {
         auto next = current;
         next.voicing = static_cast<float>(clicked.index);
-        commit(popup, next);
+        commit(popup, withModule(popup, next));
     }
 }
 
@@ -55,7 +67,8 @@ void VintagePanelController::motion(const sms::ui::Point position)
     const float travel = fDragAdjustment == KnobAdjustment::fine ? 0.0012f : 0.006f;
     fDragValue = vintageWithKnob(fDragStart, fDragKnob,
         vintageKnobFraction(fDragStart, fDragKnob) + (fDragStartY - position.y) * travel);
-    fSession.previewVintage(fDragPopup, fDragValue);
+    fSession.previewVintage(fDragPopup,
+        vintageChainWithModule(fSession.vintageSettings(fDragPopup), fDragModule, fDragValue));
 }
 
 bool VintagePanelController::release()
@@ -65,9 +78,11 @@ bool VintagePanelController::release()
     const int knob = fDragKnob;
     fDragKnob = -1;
     if (fDoubleClick.knobRelease())
-        commit(fDragPopup, vintageWithDefault(fDragStart, knob));
+        commit(fDragPopup, vintageChainWithModule(fSession.vintageSettings(fDragPopup), fDragModule,
+                                                  vintageWithDefault(fDragStart, knob)));
     else if (fDragValue != fDragStart)
-        fSession.commitVintage(fDragPopup, fDragValue);
+        fSession.commitVintage(fDragPopup, vintageChainWithModule(
+            fSession.vintageSettings(fDragPopup), fDragModule, fDragValue));
     return true;
 }
 
@@ -79,11 +94,11 @@ void VintagePanelController::wheel(const sms::ui::InteractiveTarget hovered, con
         !(isTarget(hovered, InteractiveType::vintageKnob) ||
           isTarget(hovered, InteractiveType::vintageValueLabel)))
         return;
-    const auto current = fSession.vintageSettings(popup);
+    const auto current = fSession.vintageModuleSettings(popup);
     const auto next = vintageStepped(current, hovered.index, delta,
                                      adjustment == KnobAdjustment::fine);
     if (next != current)
-        fSession.adjustVintage(popup, next);
+        fSession.adjustVintage(popup, withModule(popup, next));
 }
 
 } // namespace midichopper::ui

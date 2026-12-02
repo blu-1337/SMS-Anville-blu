@@ -288,7 +288,7 @@ protected:
             fSession.analysisView(), fSession.state().globalGsp,
             fSession.targetGspEnabled(), fSession.targetGspOn(),
             fSession.state().globalVintage, fSession.vintagePopup(),
-            fSession.state().globalEntropy,
+            fSession.state().globalEntropy, fSession.vintageModule(),
         };
         midichopper::ui::draw(*this, view);
         endLogicalDisplay();

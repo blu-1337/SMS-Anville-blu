@@ -37,6 +37,10 @@ Processor: drive (level-compensated soft clip) -> bus pre-filter -> mid-tread qu
 
 Model 3 runs [PRE](PREAMP.md); `voicing` is its type.
 
+## Stackable chain (1.3.12)
+
+The three models are independent switches; see [VINTAGE-CHAIN.md](VINTAGE-CHAIN.md).
+
 ## UI (1.2.94)
 
 - `src/ui/VintagePanel*` (layout, labels, input, rendering). `SamplerUiState::vintagePopup` is -1, a pad, or 64 (global).

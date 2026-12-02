@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <numbers>
+#include <string>
 #include <vector>
 
 namespace {
@@ -94,7 +95,7 @@ void migration()
     check(preChain.enabled == 1U && preChain.module[0].voicing == 5.0f && preChain.module[0].driveDb == 30.0f,
           "PRE keeps its type and its (now larger) drive");
     check(vintageChainFromLegacy(VintageSettings{}).enabled == 0U, "an old Off state is everything off");
-    // Codecs: VF1 (old global key) migrates, VC1 round-trips exactly.
+    // Codecs: VF1 (old global key) migrates, VC2 round-trips exactly.
     VintageChain decoded;
     check(sms::state::decodeVintageChain("VF1;1;2;8;20000;6;0.5;0.75;0", decoded) && decoded == drum,
           "a stored VF1 value decodes as the migrated chain");
@@ -104,8 +105,8 @@ void migration()
     full.module[2].outputDb = 3.0f;
     full.module[1].mix = 0.25f;
     const auto text = sms::state::encodeVintageChain(full);
-    check(text.rfind("VC1;", 0U) == 0U && sms::state::decodeVintageChain(text.c_str(), decoded) && decoded == full,
-          "VC1 round-trips every field exactly");
+    check(text.rfind("VC2;", 0U) == 0U && sms::state::decodeVintageChain(text.c_str(), decoded) && decoded == full,
+          "VC2 round-trips every field exactly");
     const auto bypassed = vintageChainPressOff(full);
     check(sms::state::decodeVintageChain(sms::state::encodeVintageChain(bypassed).c_str(), decoded) &&
               decoded.remembered == 7U && decoded.enabled == 0U,
@@ -178,6 +179,46 @@ void orderAndOutput()
     check(run(two, 0.3f) == run(both, 0.3f), "OUTPUT of an off module changes nothing");
 }
 
+void inputAndLegacy()
+{
+    // PRE: INPUT adds to DRIVE, so 0 dB drive + 12 dB input is the same signal as 12 dB drive + 0 dB input.
+    VintageChain a = vintageChainPressModule(VintageChain{}, kVintageModulePre);
+    a.module[0].driveDb = 0.0f;
+    a.module[0].inputDb = 12.0f;
+    VintageChain b = a;
+    b.module[0].driveDb = 12.0f;
+    b.module[0].inputDb = 0.0f;
+    check(run(a, 0.3f) == run(b, 0.3f), "PRE INPUT adds to DRIVE");
+    // GSP1200: INPUT is a gain ahead of the module (bypassed-bits Raw voicing keeps it linear enough to measure).
+    VintageChain g = vintageChainPressModule(VintageChain{}, kVintageModuleGsp);
+    g.module[1].voicing = 5.0f;
+    g.module[1].bits = 16.0f;
+    g.module[1].rateHz = 48000.0f;
+    const double flat = rms(run(g, 0.05f));
+    g.module[1].inputDb = 12.0412f;
+    check(std::abs(rms(run(g, 0.05f)) / flat - 4.0) < 0.1, "GSP1200 INPUT +12 dB quadruples a quiet signal");
+    g.module[1].inputDb = -6.0206f;
+    check(std::abs(rms(run(g, 0.05f)) / flat - 0.5) < 0.02, "INPUT -6 dB halves it");
+    // Old states: VC1 (no INPUT) and MX11 decode with INPUT 0 dB.
+    VintageChain full;
+    full.enabled = 6U;
+    full.module[1].bits = 9.0f;
+    full.module[2].outputDb = -3.0f;
+    float values[kVintageChainFloats];
+    vintageChainToFloats(full, values);
+    std::string old = "VC1";
+    char field[32];
+    for (std::size_t m = 0; m < 2U + 8U * 3U; ++m) {
+        const std::size_t source = m < 2U ? m : 2U + ((m - 2U) / 8U) * 9U + (m - 2U) % 8U;
+        std::snprintf(field, sizeof(field), ";%.9g", values[source]);
+        old += field;
+    }
+    VintageChain decoded;
+    check(sms::state::decodeVintageChain(old.c_str(), decoded) && decoded == full, "a 1.3.12 VC1 value still decodes");
+    full.module[0].inputDb = 99.0f;
+    check(sanitize(full).module[0].inputDb == 24.0f, "INPUT clamps to +24 dB");
+}
+
 void boundedAndCpu()
 {
     VintageChain all;
@@ -218,6 +259,7 @@ int main()
     offMemory();
     migration();
     orderAndOutput();
+    inputAndLegacy();
     boundedAndCpu();
     std::cout << "Vintage chain tests passed\n";
 }

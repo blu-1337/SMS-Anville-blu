@@ -92,17 +92,16 @@ void drawVintagePanel(const ViewRenderContext& ctx)
                     static_cast<int>(module.voicing) == type, InteractiveType::vintageVoicing, type);
         }
     }
-    constexpr const char* names[]{"BITS", "RATE", "DRIVE", "TONE", "MIX", "RESONANCE", "OUTPUT"};
-    const bool preModule = model == 3;
+    constexpr const char* names[]{"BITS", "RATE", "DRIVE", "TONE", "MIX", "RESONANCE", "OUTPUT", "INPUT"};
     for (int knob = 0; knob < kVintageKnobCount; ++knob) {
         if (!vintageKnobShown(module, knob))
             continue;
         char value[24];
         vintageKnobText(value, sizeof(value), module, knob);
-        const bool primary = preModule && knob == 2; // DRIVE: the large knob
-        drawMixerKnob(ctx, uiLayout::vintageKnobFor(preModule, knob), InteractiveType::vintageKnob, knob,
+        const bool primary = knob == 2; // DRIVE: the large primary knob on every module
+        drawMixerKnob(ctx, uiLayout::vintageKnobFor(model, knob), InteractiveType::vintageKnob, knob,
                       names[knob], vintageKnobFraction(module, knob), 0.0f, 1.0f, value,
-                      primary ? 26.0f : 16.0f, primary ? 46.0f : 31.0f, primary ? 84.0f : 56.0f);
+                      primary ? 26.0f : 16.0f, 40.0f, 72.0f);
     }
 }
 

@@ -18,8 +18,8 @@ inline constexpr int kVintageModuleCount = 3;
 inline constexpr int kVintageModulePre = 0;
 inline constexpr int kVintageModuleGsp = 1; // GSP1200 Sampler (model drum12)
 inline constexpr int kVintageModuleRack = 2; // GS950 Unit (model rack12)
-/** Floats per chain: enabled mask, remembered mask, then 8 per module (everything but the model). */
-inline constexpr std::size_t kVintageChainFloats = 2U + 8U * static_cast<std::size_t>(kVintageModuleCount);
+/** Floats per chain: enabled mask, remembered mask, then 9 per module (everything but the model). */
+inline constexpr std::size_t kVintageChainFloats = 2U + 9U * static_cast<std::size_t>(kVintageModuleCount);
 
 [[nodiscard]] constexpr VintageModel vintageModuleModel(const int module) noexcept
 {
@@ -154,6 +154,7 @@ inline void vintageChainToFloats(const VintageChain& requested, float (&out)[kVi
         out[at++] = m.mix;
         out[at++] = m.resonance;
         out[at++] = m.outputDb;
+        out[at++] = m.inputDb;
     }
 }
 
@@ -175,8 +176,24 @@ inline void vintageChainToFloats(const VintageChain& requested, float (&out)[kVi
         m.mix = in[at++];
         m.resonance = in[at++];
         m.outputDb = in[at++];
+        m.inputDb = in[at++];
     }
     return sanitize(chain);
+}
+
+/** The 1.3.12 layout (8 floats per module, no INPUT) widened to the current one. */
+inline constexpr std::size_t kVintageChainFloats1312 = 2U + 8U * static_cast<std::size_t>(kVintageModuleCount);
+[[nodiscard]] inline VintageChain vintageChainFromFloats1312(const float (&in)[kVintageChainFloats1312]) noexcept
+{
+    float widened[kVintageChainFloats]{};
+    widened[0] = in[0];
+    widened[1] = in[1];
+    for (std::size_t module = 0; module < static_cast<std::size_t>(kVintageModuleCount); ++module) {
+        for (std::size_t field = 0; field < 8U; ++field)
+            widened[2U + module * 9U + field] = in[2U + module * 8U + field];
+        widened[2U + module * 9U + 8U] = 0.0f; // INPUT 0 dB
+    }
+    return vintageChainFromFloats(widened);
 }
 
 /** The three module processors in fixed order PRE -> GSP1200 -> GS950. A module that is off is an

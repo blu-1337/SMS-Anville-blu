@@ -38,7 +38,7 @@ that pitch behaviour on every pad.
 ## Knobs
 
 **Bits**, **Rate**, **Drive** (PRE goes up to 48 dB, the others 24 dB), **Tone** (moves the filter),
-**Mix**, **Resonance** (GS950 Unit only) and **Output**.
+**Mix**, **Resonance** (GS950 Unit only), **Input** and **Output**. Each model reads left to right as Input, its character knobs (**Drive** is the large one), Mix, Output. **Input** (-24 to +24 dB) pushes the model harder; on PRE it adds to Drive.
 
 Drag up or down, or use the wheel. Double-click or middle-click resets a knob.
 Click outside, **X** or **Escape** closes the panel; the IN and OUT faders stay usable behind it. Selecting another pad,

@@ -55,49 +55,56 @@ inline constexpr std::array<int, 11> vintagePreSlotType{1, 2, 3, 4, 5, 9, 11, 7,
             318.0f + static_cast<float>(slot / 6) * 28.0f, 84.0f, 24.0f};
 }
 
-[[nodiscard]] constexpr sms::ui::Rect vintageKnob(const int index) noexcept
+/** One signal-flow row for every module: INPUT, the character knobs, MIX, OUTPUT. DRIVE is the
+ * primary knob and is drawn larger; all knobs share one top edge, label row and readout row, and the
+ * row is centred in the popup with equal gaps. Knob indices: 0 BITS, 1 RATE, 2 DRIVE, 3 TONE, 4 MIX,
+ * 5 RESONANCE, 6 OUTPUT, 7 INPUT. Models: 1 GSP1200, 2 GS950, 3 PRE. */
+[[nodiscard]] constexpr int vintageKnobCountFor(const int model) noexcept
 {
-    return {276.0f + static_cast<float>(index) * 84.0f, 384.0f, 76.0f, 72.0f};
+    return model == 3 ? 4 : model == 1 ? 7 : 8;
 }
 
-/** PRE: DRIVE is the large primary knob in the middle, MIX and OUTPUT flank it, evenly spaced and
- * vertically centred on it. Other knob indices are not used by PRE. */
-[[nodiscard]] constexpr sms::ui::Rect vintagePreKnob(const int index) noexcept
+[[nodiscard]] constexpr int vintageKnobAtSlot(const int model, const int slot) noexcept
 {
-    return index == 2 ? sms::ui::Rect{508.0f, 372.0f, 104.0f, 104.0f}
-         : index == 4 ? sms::ui::Rect{408.0f, 388.0f, 76.0f, 72.0f}
-                      : sms::ui::Rect{636.0f, 388.0f, 76.0f, 72.0f};
+    constexpr int pre[]{7, 2, 4, 6};
+    constexpr int gsp[]{7, 0, 1, 2, 3, 4, 6};
+    constexpr int rack[]{7, 0, 1, 2, 3, 5, 4, 6};
+    return model == 3 ? pre[slot] : model == 1 ? gsp[slot] : rack[slot];
 }
 
-[[nodiscard]] constexpr sms::ui::Rect vintageValueLabel(const int index) noexcept
+inline constexpr float vintageKnobTop = 380.0f;
+inline constexpr float vintageKnobHeight = 90.0f;
+[[nodiscard]] constexpr float vintageKnobWidth(const int index) noexcept { return index == 2 ? 88.0f : 58.0f; }
+[[nodiscard]] constexpr float vintageKnobGap(const int model) noexcept { return model == 3 ? 24.0f : 10.0f; }
+
+[[nodiscard]] constexpr sms::ui::Rect vintageKnobFor(const int model, const int index) noexcept
 {
-    const auto knob = vintageKnob(index);
-    return {knob.x, knob.y + 52.0f, knob.width, 18.0f};
+    const int count = vintageKnobCountFor(model);
+    float total = vintageKnobGap(model) * static_cast<float>(count - 1);
+    for (int slot = 0; slot < count; ++slot)
+        total += vintageKnobWidth(vintageKnobAtSlot(model, slot));
+    float x = vintagePanel.x + (vintagePanel.width - total) * 0.5f;
+    for (int slot = 0; slot < count; ++slot) {
+        const int at = vintageKnobAtSlot(model, slot);
+        if (at == index)
+            return {x, vintageKnobTop, vintageKnobWidth(at), vintageKnobHeight};
+        x += vintageKnobWidth(at) + vintageKnobGap(model);
+    }
+    return {0.0f, 0.0f, 0.0f, 0.0f}; // the model has no such knob
 }
 
-[[nodiscard]] constexpr sms::ui::Rect vintagePreValueLabel(const int index) noexcept
+[[nodiscard]] constexpr sms::ui::Rect vintageValueFor(const int model, const int index) noexcept
 {
-    const auto knob = vintagePreKnob(index);
-    return {knob.x, knob.y + (index == 2 ? 84.0f : 52.0f), knob.width, 18.0f};
-}
-
-/** The knob and its readout for a module (PRE has its own arrangement). */
-[[nodiscard]] constexpr sms::ui::Rect vintageKnobFor(const bool pre, const int index) noexcept
-{
-    return pre ? vintagePreKnob(index) : vintageKnob(index);
-}
-
-[[nodiscard]] constexpr sms::ui::Rect vintageValueFor(const bool pre, const int index) noexcept
-{
-    return pre ? vintagePreValueLabel(index) : vintageValueLabel(index);
+    const auto knob = vintageKnobFor(model, index);
+    return {knob.x, knob.y + 72.0f, knob.width, 18.0f};
 }
 
 } // namespace layout
 
 /** Popup target: a global pad index, or the global (bus) settings. -1 is closed. */
 inline constexpr int kVintageGlobalTarget = 64;
-/** Knob order: bits, rate, drive, tone, mix, resonance, output (every module). */
-inline constexpr int kVintageKnobCount = 7;
+/** Knob indices: bits, rate, drive, tone, mix, resonance, output, input (see layout::vintageKnobFor). */
+inline constexpr int kVintageKnobCount = 8;
 
 [[nodiscard]] inline const char* vintageModelName(const int model) noexcept
 {
@@ -110,7 +117,7 @@ inline constexpr int kVintageKnobCount = 7;
 {
     const auto model = sms::dsp::vintageModel(v);
     if (model == sms::dsp::VintageModel::pre) // drive, mix and output only
-        return knob == 2 || knob == 4 || knob == 6;
+        return knob == 2 || knob == 4 || knob == 6 || knob == 7;
     return model != sms::dsp::VintageModel::off && knob >= 0 && knob < kVintageKnobCount &&
            (knob != 5 || model == sms::dsp::VintageModel::rack12);
 }
@@ -127,7 +134,8 @@ inline constexpr int kVintageKnobCount = 7;
     case 3: return (v.toneOctaves + kVintageMaximumToneOctaves) / (2.0f * kVintageMaximumToneOctaves);
     case 4: return v.mix;
     case 5: return v.resonance;
-    default: return (v.outputDb - kVintageMinimumOutputDb) / (kVintageMaximumOutputDb - kVintageMinimumOutputDb);
+    case 6: return (v.outputDb - kVintageMinimumOutputDb) / (kVintageMaximumOutputDb - kVintageMinimumOutputDb);
+    default: return (v.inputDb - kVintageMinimumInputDb) / (kVintageMaximumInputDb - kVintageMinimumInputDb);
     }
 }
 
@@ -150,9 +158,13 @@ inline constexpr int kVintageKnobCount = 7;
     case 3: v.toneOctaves = (2.0f * fraction - 1.0f) * kVintageMaximumToneOctaves; break;
     case 4: v.mix = fraction; break;
     case 5: v.resonance = fraction; break;
-    default:
+    case 6:
         v.outputDb = std::round(2.0f * (kVintageMinimumOutputDb +
                          fraction * (kVintageMaximumOutputDb - kVintageMinimumOutputDb))) * 0.5f; // 0.5 dB steps
+        break;
+    default:
+        v.inputDb = std::round(2.0f * (kVintageMinimumInputDb +
+                         fraction * (kVintageMaximumInputDb - kVintageMinimumInputDb))) * 0.5f;
         break;
     }
     return sanitize(v);
@@ -181,7 +193,8 @@ inline constexpr int kVintageKnobCount = 7;
     case 3: v.toneOctaves = defaults.toneOctaves; break;
     case 4: v.mix = defaults.mix; break;
     case 5: v.resonance = defaults.resonance; break;
-    default: v.outputDb = defaults.outputDb; break; // OUTPUT: 0 dB
+    case 6: v.outputDb = defaults.outputDb; break; // OUTPUT: 0 dB
+    default: v.inputDb = defaults.inputDb; break;  // INPUT: 0 dB
     }
     return v;
 }
@@ -218,7 +231,8 @@ inline void vintageKnobText(char* const out, const std::size_t size,
     case 3: std::snprintf(out, size, "%+.2f oct", v.toneOctaves); break;
     case 4: std::snprintf(out, size, "%.0f%%", v.mix * 100.0f); break;
     case 5: std::snprintf(out, size, "%.0f%%", v.resonance * 100.0f); break;
-    default: std::snprintf(out, size, "%+.1f dB", v.outputDb); break;
+    case 6: std::snprintf(out, size, "%+.1f dB", v.outputDb); break;
+    default: std::snprintf(out, size, "%+.1f dB", v.inputDb); break;
     }
 }
 

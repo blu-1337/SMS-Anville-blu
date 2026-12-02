@@ -262,7 +262,12 @@ public:
         targetKey_ = keyOf(settings);
         bits_.to(settings.bits, rampTicks_);
         rateLog_.to(std::log2(settings.rateHz), rampTicks_);
-        drive_.to(settings.driveDb, rampTicks_);
+        // PRE: INPUT adds to DRIVE (the preamp's own gain); the sampler models scale their input.
+        const bool pre = vintageModel(settings) == VintageModel::pre;
+        drive_.to(pre ? std::clamp(settings.driveDb + settings.inputDb, kVintageMinimumInputDb,
+                                   kVintagePreMaximumDriveDb + kVintageMaximumInputDb)
+                      : settings.driveDb, rampTicks_);
+        inGain_.to(pre ? 1.0f : std::pow(10.0f, settings.inputDb * 0.05f), rampSamples_);
         tone_.to(settings.toneOctaves, rampTicks_);
         resonance_.to(settings.resonance, rampTicks_);
         mix_.to(settings.mix, rampSamples_);
@@ -319,7 +324,8 @@ public:
         }
         mix_.advance();
         outGain_.advance();
-        const float in[2]{left, right};
+        inGain_.advance();
+        const float in[2]{left * inGain_.value, right * inGain_.value};
         float out[2];
         run(lanes_[current_], in, out);
         if (fading_) {
@@ -392,6 +398,7 @@ private:
         resonance_.snap();
         mix_.snap();
         outGain_.snap();
+        inGain_.snap();
     }
 
     void jumpToTarget() noexcept
@@ -554,6 +561,7 @@ private:
     vintage_detail::Ramp resonance_{};
     vintage_detail::Ramp mix_{1.0f, 1.0f};
     vintage_detail::Ramp outGain_{1.0f, 1.0f}; // linear module OUTPUT gain
+    vintage_detail::Ramp inGain_{1.0f, 1.0f};  // linear module INPUT gain (sampler models)
     vintage_detail::Drive driveStage_{};
     float scale_ = 2048.0f;
     float inverse_ = 1.0f / 2048.0f;

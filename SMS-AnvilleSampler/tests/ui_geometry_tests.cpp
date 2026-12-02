@@ -3137,46 +3137,58 @@ void vintageGeometryAndMapping()
     for (int i = 0; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageModel(i));
     for (int i = 0; i < 6; ++i) controls.push_back(layout::vintageVoicing(i));
     for (int i = 1; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageToggle(i));
-    for (int i = 0; i < 7; ++i) controls.push_back(layout::vintageKnob(i));
     check(within(layout::vintagePanel, layout::mainPanel), "vintage popup stays inside the main panel");
     for (std::size_t i = 0; i < controls.size(); ++i) {
         check(within(controls[i], layout::vintagePanel), "popup control inside the popup");
         for (std::size_t j = i + 1U; j < controls.size(); ++j)
             check(apart(controls[i], controls[j]), "popup controls do not overlap");
     }
-    for (int i = 0; i < 6; ++i)
-        check(within(layout::vintageValueLabel(i), layout::vintageKnob(i)), "value label under its knob");
-    // PRE: its 13 type buttons replace the voicing row, stay in the popup and clear the knobs.
-    {
-        // PRE arrangement: DRIVE is the largest, MIX and OUTPUT flank it with equal gaps, centred on it.
-        const auto drive = layout::vintagePreKnob(2), mix = layout::vintagePreKnob(4), out = layout::vintagePreKnob(6);
-        check(drive.width > mix.width && drive.height > mix.height && mix.width == out.width &&
-                  std::abs((drive.x - (mix.x + mix.width)) - (out.x - (drive.x + drive.width))) < 0.01f &&
-                  std::abs((drive.y + drive.height * 0.5f) - (mix.y + mix.height * 0.5f)) < 0.01f &&
-                  std::abs(mix.y - out.y) < 0.01f,
-              "PRE knobs: DRIVE largest, even spacing, aligned centres");
-        const sms::ui::Rect row[] = {drive, mix, out, layout::vintagePreValueLabel(2), layout::vintagePreValueLabel(4),
-                                     layout::vintagePreValueLabel(6)};
-        for (int a = 0; a < 3; ++a)
-            check(within(row[a], layout::vintagePanel) && within(row[3 + a], layout::vintagePanel),
-                  "PRE knobs and readouts inside the popup");
-        check(within(row[3], drive) && within(row[4], mix) && within(row[5], out), "readouts under their knobs");
-        check(apart(mix, drive) && apart(out, drive) && apart(mix, out), "PRE knobs do not overlap");
-        for (int slot = 0; slot < 11; ++slot)
-            for (int k = 0; k < 6; ++k)
-                check(apart(layout::vintagePreType(slot), row[k]), "PRE types clear of the PRE knobs");
-        for (int i = 1; i < layout::vintageModelCount; ++i)
-            for (int k = 0; k < 6; ++k)
-                check(apart(layout::vintageToggle(i), row[k]) && apart(layout::vintageModel(i), row[k]),
-                      "tabs and switches clear of the PRE knobs");
+    // Every module: one signal-flow row INPUT -> character -> MIX -> OUTPUT, DRIVE larger, shared top
+    // edge and readout row, equal gaps, centred, nothing overlapping tabs, switches, voicings or types.
+    for (const int model : {1, 2, 3}) {
+        const int count = layout::vintageKnobCountFor(model);
+        check(layout::vintageKnobAtSlot(model, 0) == 7 && layout::vintageKnobAtSlot(model, count - 1) == 6 &&
+                  layout::vintageKnobAtSlot(model, count - 2) == 4,
+              "knob flow starts at INPUT and ends MIX, OUTPUT");
+        sms::dsp::VintageSettings module;
+        module.model = static_cast<float>(model);
+        std::vector<sms::ui::Rect> row;
+        for (int slot = 0; slot < count; ++slot) {
+            const int index = layout::vintageKnobAtSlot(model, slot);
+            check(vintageKnobShown(module, index), "every laid-out knob is shown");
+            const auto knob = layout::vintageKnobFor(model, index), value = layout::vintageValueFor(model, index);
+            check(within(knob, layout::vintagePanel) && within(value, knob) && apart(knob, layout::vintageClose),
+                  "knob and readout inside the popup, readout inside its knob");
+            check(knob.y == layout::vintageKnobTop && knob.height == layout::vintageKnobHeight &&
+                      value.y == layout::vintageKnobTop + 72.0f,
+                  "knobs share one top edge and readout row");
+            check((index == 2) == (knob.width > 60.0f), "DRIVE alone is the large knob");
+            for (const auto& other : row)
+                check(apart(knob, other), "knobs do not overlap");
+            for (int t = 0; t < layout::vintageModelCount; ++t)
+                check(apart(knob, layout::vintageModel(t)) && (t == 0 || apart(knob, layout::vintageToggle(t))),
+                      "tabs and switches clear of the knobs");
+            for (int v = 0; v < 6; ++v)
+                check(apart(knob, layout::vintageVoicing(v)), "voicing row clear of the knobs");
+            for (int slotType = 0; slotType < 11; ++slotType)
+                check(apart(knob, layout::vintagePreType(slotType)), "PRE types clear of the knobs");
+            row.push_back(knob);
+        }
+        for (std::size_t k = 1; k < row.size(); ++k)
+            check(std::abs((row[k].x - (row[k - 1].x + row[k - 1].width)) - layout::vintageKnobGap(model)) < 0.01f,
+                  "equal gaps between knobs");
+        const float left = row.front().x - layout::vintagePanel.x;
+        const float right = layout::vintagePanel.x + layout::vintagePanel.width - (row.back().x + row.back().width);
+        check(std::abs(left - right) < 0.01f && left >= 12.0f, "the knob row is centred with a margin");
+        for (int knob = 0; knob < kVintageKnobCount; ++knob)
+            check((layout::vintageKnobFor(model, knob).width > 0.0f) == vintageKnobShown(module, knob),
+                  "layout and visibility agree");
     }
     for (int slot = 0; slot < 11; ++slot) {
         const auto cell = layout::vintagePreType(slot);
         check(within(cell, layout::vintagePanel) && apart(cell, layout::vintageClose), "PRE type inside the popup");
         for (int i = 0; i < layout::vintageModelCount; ++i)
             check(apart(cell, layout::vintageModel(i)), "PRE type clear of the model row");
-        for (int i = 0; i < 7; ++i)
-            check(apart(cell, layout::vintageKnob(i)), "PRE type clear of the knobs");
         for (int i = 1; i < layout::vintageModelCount; ++i)
             check(apart(cell, layout::vintageToggle(i)), "PRE type clear of the switches");
         for (int other = slot + 1; other < 11; ++other)
@@ -3188,7 +3200,7 @@ void vintageGeometryAndMapping()
     sms::dsp::VintageSettings pre;
     pre.model = 3.0f;
     for (int knob = 0; knob < kVintageKnobCount; ++knob)
-        check(vintageKnobShown(pre, knob) == (knob == 2 || knob == 4 || knob == 6), "PRE shows DRIVE, MIX and OUTPUT");
+        check(vintageKnobShown(pre, knob) == (knob == 2 || knob == 4 || knob == 6 || knob == 7), "PRE shows INPUT, DRIVE, MIX and OUTPUT");
     // The chain: PRE drive 9 dB at N-73 by default; a click on PRE switches it on.
     const auto entered = vintageChainPress(sms::dsp::VintageChain{}, 3);
     check(entered.enabled == 1U && entered.module[0].voicing == 1.0f && entered.module[0].driveDb == 9.0f,
@@ -3199,9 +3211,6 @@ void vintageGeometryAndMapping()
     char preLabel[48];
     vintageButtonText(preLabel, sizeof(preLabel), entered, false);
     check(std::string(preLabel) == "VINTAGE: PRE N-73", "PRE shows its type on the button");
-    for (int i = 0; i < kVintageKnobCount; ++i)
-        check(within(layout::vintageKnob(i), layout::vintagePanel) && apart(layout::vintageKnob(i), layout::vintageClose),
-              "all seven knobs fit inside the popup");
 
     sms::dsp::VintageSettings drum;
     drum.model = 1.0f;

@@ -25,6 +25,8 @@ inline constexpr float kVintagePreMaximumDriveDb = 2.0f * kVintageMaximumDriveDb
 inline constexpr float kVintageMaximumToneOctaves = 2.0f;
 inline constexpr float kVintageMinimumOutputDb = -24.0f; // per-module OUTPUT, after the module
 inline constexpr float kVintageMaximumOutputDb = 12.0f;
+inline constexpr float kVintageMinimumInputDb = -24.0f; // per-module INPUT, ahead of the module
+inline constexpr float kVintageMaximumInputDb = 24.0f;
 inline constexpr int kVintageVoicingCount = 6;
 
 struct VintageSettings {
@@ -37,6 +39,7 @@ struct VintageSettings {
     float mix = 1.0f;        // 0..1
     float resonance = 0.0f;  // 0..1, rack model only; 0 = authentic non-resonant Butterworth
     float outputDb = 0.0f;   // -24..+12, module OUTPUT after the module (1.3.12), appended
+    float inputDb = 0.0f;    // -24..+24, module INPUT ahead of the module (1.3.13), appended; PRE adds it to DRIVE
 
     friend bool operator==(const VintageSettings&, const VintageSettings&) = default;
 };
@@ -80,6 +83,8 @@ struct VintageSettings {
     value.resonance = std::clamp(finiteOr(value.resonance, defaults.resonance), 0.0f, 1.0f);
     value.outputDb = std::clamp(finiteOr(value.outputDb, defaults.outputDb), kVintageMinimumOutputDb,
                                 kVintageMaximumOutputDb);
+    value.inputDb = std::clamp(finiteOr(value.inputDb, defaults.inputDb), kVintageMinimumInputDb,
+                               kVintageMaximumInputDb);
     return value;
 }
 

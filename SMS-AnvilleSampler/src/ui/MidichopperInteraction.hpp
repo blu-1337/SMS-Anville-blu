@@ -731,9 +731,9 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         for (int i = 0; i < kVintageKnobCount; ++i) {
             if (!vintageKnobShown(context.vintageSettings, i))
                 continue;
-            if (uiLayout::vintageValueFor(pre, i).contains(point))
+            if (uiLayout::vintageValueFor(static_cast<int>(context.vintageSettings.model), i).contains(point))
                 return target(InteractiveType::vintageValueLabel, i);
-            if (uiLayout::vintageKnobFor(pre, i).contains(point))
+            if (uiLayout::vintageKnobFor(static_cast<int>(context.vintageSettings.model), i).contains(point))
                 return target(InteractiveType::vintageKnob, i);
         }
         return target(InteractiveType::vintagePanel);

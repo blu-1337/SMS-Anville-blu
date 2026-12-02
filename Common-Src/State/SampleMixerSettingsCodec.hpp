@@ -3,6 +3,7 @@
 #include "DSP/SampleMixerSettings.hpp"
 #include "VintageSettingsCodec.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -11,8 +12,8 @@
 
 namespace sms::state {
 
-/** MX11 = the twelve MX7 fields, the GSP flag, the ENTROPY amount, then the 26 vintage chain floats
- * (enabled, remembered, three modules of eight). MX8-MX10 carried one VintageSettings after the
+/** MX12 = the twelve MX7 fields, the GSP flag, the ENTROPY amount, then the 29 vintage chain floats
+ * (enabled, remembered, three modules of nine; MX11 had eight per module, no INPUT). MX8-MX10 carried one VintageSettings after the
  * twelve fields (MX9 added the GSP flag, MX10 ENTROPY): they decode as that model switched on. */
 [[nodiscard]] inline std::string encodeSampleMixerSettings(
     const dsp::SampleMixerSettings& requested)
@@ -20,7 +21,7 @@ namespace sms::state {
     const auto settings = dsp::sanitize(requested);
     char encoded[640]{};
     int length = std::snprintf(encoded, sizeof(encoded),
-                  "MX11;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g",
+                  "MX12;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g;%.9g",
                   settings.gainDecibels, settings.pan, settings.tuneSemitones,
                   settings.lowpass, settings.highpass, settings.filterSlope, settings.dirty,
                   settings.reverse, settings.globalMixer, settings.chokeGroup,
@@ -40,7 +41,10 @@ namespace sms::state {
         return false;
     int version = 0;
     const char* cursor = encoded + 2U;
-    if (std::strncmp(cursor, "11;", 3U) == 0) {
+    if (std::strncmp(cursor, "12;", 3U) == 0) {
+        version = 12;
+        cursor += 3U;
+    } else if (std::strncmp(cursor, "11;", 3U) == 0) {
         version = 11;
         cursor += 3U;
     } else if (std::strncmp(cursor, "10;", 3U) == 0) {
@@ -55,10 +59,11 @@ namespace sms::state {
     // Slot 11 = hold loop: states older than MX7 had no such field and always looped, so they decode as On.
     // Slots 12-19 = vintage FX: states older than MX8 decode Off (the defaults).
     // Slot 20 = GSP: states older than MX9 decode Off. Slot 21 = ENTROPY: older than MX10 decode 0.
-    if (version == 11) {
+    if (version >= 11) { // MX11: chain of 8 floats per module; MX12 adds INPUT
+        const std::size_t chainFloats = version == 12 ? dsp::kVintageChainFloats : dsp::kVintageChainFloats1312;
         float head[14]{};
         float chain[dsp::kVintageChainFloats]{};
-        constexpr std::size_t total = 14U + dsp::kVintageChainFloats;
+        const std::size_t total = 14U + chainFloats;
         for (std::size_t index = 0; index < total; ++index) {
             char* end = nullptr;
             const float value = std::strtof(cursor, &end);
@@ -92,7 +97,13 @@ namespace sms::state {
         decoded.holdLoop = head[11];
         decoded.gsp = head[12];
         decoded.entropy = head[13];
-        decoded.vintage = dsp::vintageChainFromFloats(chain);
+        if (version == 12) {
+            decoded.vintage = dsp::vintageChainFromFloats(chain);
+        } else {
+            float old[dsp::kVintageChainFloats1312];
+            std::copy(chain, chain + dsp::kVintageChainFloats1312, old);
+            decoded.vintage = dsp::vintageChainFromFloats1312(old);
+        }
         destination = dsp::sanitize(decoded);
         return true;
     }

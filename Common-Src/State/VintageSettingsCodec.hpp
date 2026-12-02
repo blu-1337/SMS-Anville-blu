@@ -49,20 +49,38 @@ namespace sms::state {
     return true;
 }
 
-/** Vintage chain (1.3.12): "VC1;enabled;remembered;" then per module (PRE, GSP1200, GS950) voicing,
- * bits, rate, drive, tone, mix, resonance, output. Also accepts a legacy "VF1" single model, which
- * becomes that module switched on. */
+/** Vintage chain: "VC2;enabled;remembered;" then per module (PRE, GSP1200, GS950) voicing, bits,
+ * rate, drive, tone, mix, resonance, output, input. "VC1" (1.3.12, no input) and a legacy "VF1"
+ * single model (that module switched on) also decode. */
 [[nodiscard]] inline std::string encodeVintageChain(const dsp::VintageChain& chain)
 {
     float values[dsp::kVintageChainFloats];
     dsp::vintageChainToFloats(chain, values);
-    std::string encoded = "VC1";
+    std::string encoded = "VC2";
     char field[32];
     for (const float value : values) {
         std::snprintf(field, sizeof(field), ";%.9g", value);
         encoded += field;
     }
     return encoded;
+}
+
+/** Reads exactly `count` finite floats separated by ';' to the end of the text. */
+[[nodiscard]] inline bool parseVintageFloats(const char* cursor, float* const values, const std::size_t count) noexcept
+{
+    for (std::size_t index = 0; index < count; ++index) {
+        char* end = nullptr;
+        values[index] = std::strtof(cursor, &end);
+        if (end == cursor || !std::isfinite(values[index]))
+            return false;
+        cursor = end;
+        if (index + 1U != count) {
+            if (*cursor != ';')
+                return false;
+            ++cursor;
+        }
+    }
+    return *cursor == '\0';
 }
 
 [[nodiscard]] inline bool decodeVintageChain(const char* const encoded, dsp::VintageChain& destination) noexcept
@@ -76,23 +94,17 @@ namespace sms::state {
         destination = dsp::vintageChainFromLegacy(legacy);
         return true;
     }
-    if (std::strncmp(encoded, "VC1;", 4U) != 0)
-        return false;
-    const char* cursor = encoded + 4U;
-    float values[dsp::kVintageChainFloats]{};
-    for (std::size_t index = 0; index < dsp::kVintageChainFloats; ++index) {
-        char* end = nullptr;
-        values[index] = std::strtof(cursor, &end);
-        if (end == cursor || !std::isfinite(values[index]))
+    if (std::strncmp(encoded, "VC1;", 4U) == 0) {
+        float values[dsp::kVintageChainFloats1312]{};
+        if (!parseVintageFloats(encoded + 4U, values, dsp::kVintageChainFloats1312))
             return false;
-        cursor = end;
-        if (index + 1U != dsp::kVintageChainFloats) {
-            if (*cursor != ';')
-                return false;
-            ++cursor;
-        }
+        destination = dsp::vintageChainFromFloats1312(values);
+        return true;
     }
-    if (*cursor != '\0')
+    if (std::strncmp(encoded, "VC2;", 4U) != 0)
+        return false;
+    float values[dsp::kVintageChainFloats]{};
+    if (!parseVintageFloats(encoded + 4U, values, dsp::kVintageChainFloats))
         return false;
     destination = dsp::vintageChainFromFloats(values);
     return true;

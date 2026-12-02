@@ -814,8 +814,8 @@ void vintagePre()
         e.click(center(layout::vintagePreType(6))); // slot 6 = WARM (type 11)
         check(e.states.size() == 2U && decoded(e.states.back().second).module[0].voicing == 11.0f,
               "a PRE type click sends one write with the type");
-        e.click(center(layout::vintageKnob(0)));
-        check(e.states.size() == 2U, "PRE has no BITS knob");
+        check(!isTarget(e.input.targetAt(center(layout::vintageKnobFor(1, 0))), InteractiveType::vintageKnob, 0),
+              "PRE has no BITS knob");
         e.click(center(layout::vintageToggle(1)));
         check(decoded(e.states.back().second).enabled == 3U &&
                   decoded(e.states.back().second).module[0].voicing == 11.0f,
@@ -862,7 +862,7 @@ void vintageChainButtons()
     check(decoded(g.states.back().second).enabled == 0U, "OFF after switching the last module off still does nothing");
     // A module keeps its own knobs while switched off.
     g.click(center(layout::vintageToggle(1)));
-    const auto drive = center(layout::vintageKnob(2));
+    const auto drive = center(layout::vintageKnobFor(1, 2));
     g.input.mouse(drive, InputButton::left, true);
     g.input.motion({drive.x, drive.y - 30.0f});
     g.input.mouse({drive.x, drive.y - 30.0f}, InputButton::left, false);
@@ -880,7 +880,7 @@ void vintageChainButtons()
     check(g.session.vintageModule() == 0 && g.states.size() == writes && enabledBefore == decoded(g.states.back().second).enabled,
           "tabs change the shown controls without any write");
     g.click(center(layout::vintageModel(2)));
-    const auto out = center(layout::vintageKnob(6));
+    const auto out = center(layout::vintageKnobFor(2, 6));
     g.input.mouse(out, InputButton::left, true);
     g.input.motion({out.x, out.y - 20.0f});
     g.input.mouse({out.x, out.y - 20.0f}, InputButton::left, false);
@@ -924,7 +924,7 @@ void vintagePopup()
     e.click(center(layout::vintageVoicing(1)));
     check(e.states.size() == 4U && gsp(e.states.back().second).voicing == 1.0f &&
           gsp(e.states.back().second).rateHz == sms::dsp::kVintageDrumRateHz, "voicing click");
-    const auto drive = center(layout::vintageKnob(2));
+    const auto drive = center(layout::vintageKnobFor(1, 2));
     check(e.input.mouse(drive, InputButton::left, true), "knob press");
     e.input.motion({drive.x, drive.y - 20.0f});
     e.input.motion({drive.x, drive.y - 40.0f});
@@ -949,7 +949,7 @@ void vintagePopup()
           "double click resets a vintage knob with one write");
     e.states.resize(6U);
     e.input.scroll(drive, 1.0f, false, false, KnobAdjustment::normal);
-    check(e.states.size() == 7U && e.states.back().second.rfind("MX11;", 0U) == 0U &&
+    check(e.states.size() == 7U && e.states.back().second.rfind("MX12;", 0U) == 0U &&
           e.session.state().mixerSettings.vintage.module[1].driveDb > 0.0f,
           "wheel writes a coalescing mixer edit");
 
@@ -989,7 +989,7 @@ void vintagePopup()
     g.click(center(layout::vintageToggle(1)));
     check(g.states.size() == 1U && g.states.back().first == "global_vintage" &&
           decoded(g.states.back().second).enabled == 6U, "global module click persists");
-    const auto bits = center(layout::vintageKnob(0));
+    const auto bits = center(layout::vintageKnobFor(1, 0));
     check(g.input.mouse(bits, InputButton::left, true), "global knob press");
     g.input.motion({bits.x, bits.y - 40.0f});
     g.input.mouse({bits.x, bits.y - 40.0f}, InputButton::left, false);

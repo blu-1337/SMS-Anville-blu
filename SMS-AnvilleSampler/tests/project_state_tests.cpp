@@ -387,7 +387,7 @@ void globalEntropyState()
 void legacyMixerRestore(const SavedState& saved)
 {
     std::string legacy = saved.values[2];
-    check(legacy.rfind("MX11;", 0U) == 0U, "fixture mixer is MX11");
+    check(legacy.rfind("MX12;", 0U) == 0U, "fixture mixer is MX11");
     std::size_t cut = 0U; // MX7 = the first twelve fields, which MX11 keeps in front
     for (int separators = 0; separators < 13; ++separators)
         cut = legacy.find(';', cut) + 1U;

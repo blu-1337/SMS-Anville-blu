@@ -548,7 +548,7 @@ void mixerStateRoundTrip()
     original.chokeGroup = 5.0f;
     original.outputBus = 3.0f;
     const std::string encoded = midichopper::plugin::encodeMixerSettings(original);
-    check(encoded.rfind("MX11;", 0U) == 0U, "mixer settings use the MX11 state version");
+    check(encoded.rfind("MX12;", 0U) == 0U, "mixer settings use the MX12 state version");
     sms::dsp::SampleMixerSettings decoded;
     check(midichopper::plugin::decodeMixerSettings(encoded.c_str(), decoded),
           "sample mixer settings decode");
@@ -656,9 +656,9 @@ void vintageMixerCodec()
     original.holdLoop = 1.0f;
     original.vintage = sms::dsp::vintageChainFromLegacy({2.0f, 1.0f, 9.5f, 31234.5f, 7.25f, -1.125f, 0.625f, 0.875f});
     const auto encoded = midichopper::plugin::encodeMixerSettings(original);
-    check(encoded.rfind("MX11;", 0U) == 0U &&
-              std::count(encoded.begin(), encoded.end(), ';') == 40,
-          "MX11 carries twelve mixer fields, the GSP flag, ENTROPY and the 26 chain floats");
+    check(encoded.rfind("MX12;", 0U) == 0U &&
+              std::count(encoded.begin(), encoded.end(), ';') == 43,
+          "MX11 carries twelve mixer fields, the GSP flag, ENTROPY and the 29 chain floats");
     sms::dsp::SampleMixerSettings decoded;
     check(midichopper::plugin::decodeMixerSettings(encoded.c_str(), decoded) &&
               sameVintage(decoded.vintage, original.vintage) &&

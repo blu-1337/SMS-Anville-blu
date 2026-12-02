@@ -52,12 +52,12 @@ inline constexpr int vintageModelCount = 4;
 }
 
 /** PRE types in the grouped order consoles, tape, tubes, grit, clip: 11 buttons, 6 per row, centred. */
-inline constexpr std::array<int, 11> vintagePreSlotType{1, 2, 3, 4, 5, 9, 11, 7, 6, 8, 10};
+inline constexpr std::array<int, 9> vintagePreSlotType{1, 4, 5, 9, 11, 7, 6, 8, 10};
 [[nodiscard]] constexpr sms::ui::Rect vintagePreType(const int slot) noexcept
 {
-    const float indent = slot / 6 == 0 ? 0.0f : 48.0f; // the 5-button second row is centred on the 6-column grid
-    return {276.0f + indent + static_cast<float>(slot % 6) * 96.0f,
-            318.0f + static_cast<float>(slot / 6) * 28.0f, 88.0f, 24.0f};
+    const float indent = slot / 5 == 0 ? 0.0f : 58.0f; // 5 + 4: five 104 px columns, the 4-button row centred
+    return {276.0f + indent + static_cast<float>(slot % 5) * 116.0f,
+            318.0f + static_cast<float>(slot / 5) * 28.0f, 104.0f, 24.0f};
 }
 
 /** One signal-flow row for every module: INPUT, the character knobs, MIX, OUTPUT. DRIVE is the

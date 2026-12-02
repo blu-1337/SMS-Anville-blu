@@ -811,7 +811,7 @@ void vintagePre()
                   decoded(e.states.back().second).module[0].voicing == 1.0f &&
                   decoded(e.states.back().second).module[0].driveDb == 9.0f,
               "the PRE button switches PRE on, starting on N-73 with some drive");
-        e.click(center(layout::vintagePreType(6))); // slot 6 = WARM (type 11)
+        e.click(center(layout::vintagePreType(4))); // slot 4 = WARM (type 11)
         check(e.states.size() == 2U && decoded(e.states.back().second).module[0].voicing == 11.0f,
               "a PRE type click sends one write with the type");
         check(!isTarget(e.input.targetAt(center(layout::vintageKnobFor(1, 0))), InteractiveType::vintageKnob, 0),

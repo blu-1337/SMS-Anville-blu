@@ -16,9 +16,9 @@ Types 1-6 (Airwindows, double precision, `AirwindowsPre.hpp`; see the table). Th
 | Index | Label | Curve | Extras |
 | --- | --- | --- | --- |
 | 0 | CLEAN | none | bypass |
-| 1 | N-73 | Airwindows Channel9, Neve mode | highpass, slew clamp |
-| 2 | S-4KB | Channel9 SSL mode, faithful, no added EQ (1.3.14) | Airwindows MIT |
-| 3 | A-2520 | Channel9 API mode, faithful, no added EQ (1.3.14) | Airwindows MIT |
+| 1 | CONSOLE | Airwindows Channel9, Neve mode | highpass, slew clamp |
+| 2 | (retired S-4KB) | loads as CONSOLE (1.3.15) | - |
+| 3 | (retired A-2520) | loads as CONSOLE (1.3.15) | - |
 | 4 | TAPE | Airwindows ToTape9 (defaults, no flutter) | makeup 1.08 |
 | 5 | TUBE | Airwindows Tube2 (Tube 0.5) | makeup 0.435 |
 | 6 | FUZZ | original Big Muff style model: highpass 70 Hz, two asinh (antiparallel diode) clippers with first-order ADAA, mid-scooped tone blend | no third-party code; makeup 0.4 |
@@ -49,3 +49,7 @@ PRE drive is 0-48 dB (default 9). RECT and HALF were removed: a saved type 12 or
 ## 1.3.14
 
 The invented colour on S-4KB and A-2520 (tight lows, presence, low shelf, mids, transformer term) was removed: a real SSL does not cut bass. The three consoles are plain Channel9 modes and differ only by its own per-mode drive, slew and high-drive behaviour. `preamp` test `consoleCharacter` asserts every console is within 1 dB of its 1 kHz level from 50 Hz to 10 kHz and at most 2 dB down at 30 Hz (Channel9's own highpass: N-73 -1.7, S-4KB -1.2, A-2520 -0.9 dB at 30 Hz).
+
+## 1.3.15
+
+N-73, S-4KB and A-2520 merged into one type, CONSOLE (Channel9 Neve mode). Type values 2 and 3 stay reserved and load as CONSOLE (`sanitize`, `preampTypeFromValue`); their curves and the Channel9 SSL/API wiring are gone. The type grid is 9 buttons, 5 + 4 centred, 104 px wide on the 568 px inner width.

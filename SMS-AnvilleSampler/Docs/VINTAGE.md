@@ -23,7 +23,7 @@ then toggles that model. Older projects load with their one model on.
 
 ## Models
 
-- **PRE**: a preamp saturator. Pick one of 11 types (consoles N-73, S-4KB, A-2520; TAPE; tubes TUBE, VALVE, WARM; grit GERMAN, DIODE, FUZZ; CLIP), then raise **Drive** and set **Mix**. It leaves the pad's read alone.
+- **PRE**: a preamp saturator. Pick one of 9 types (CONSOLE; TAPE; tubes TUBE, VALVE, WARM; grit GERMAN, DIODE, FUZZ; CLIP), then raise **Drive** and set **Mix**. It leaves the pad's read alone.
 - **GSP1200 Sampler**: drum-machine colour with a voicing row: **Sweep** (filter
   moves on each hit), **Dark**, **Mid**, **Open**, **Bright**, **Raw** (no filter).
 - **GS950 Unit**: rack-sampler colour with a steep filter and **Resonance**.

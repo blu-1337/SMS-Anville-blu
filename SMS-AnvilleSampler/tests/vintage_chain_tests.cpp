@@ -157,7 +157,7 @@ void orderAndOutput()
     VintageChain loud = pre;
     loud.module[0].mix = 1.0f;
     loud.module[0].driveDb = 0.0f;
-    loud.module[0].voicing = 3.0f; // A-2520 at no drive
+    loud.module[0].voicing = 4.0f; // TAPE at no drive
     const double base = rms(run(loud, 0.1f));
     loud.module[0].outputDb = 6.0206f;
     check(std::abs(rms(run(loud, 0.1f)) / base - 2.0) < 0.01, "module OUTPUT +6 dB doubles the level");

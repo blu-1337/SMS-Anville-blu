@@ -71,6 +71,8 @@ struct VintageSettings {
                                static_cast<float>(value.model == 3.0f ? 255 : kVintageVoicingCount - 1));
     if (value.model == 3.0f && value.voicing > static_cast<float>(kPreampTypeCount - 1))
         value.voicing = 0.0f; // a retired PRE type (RECT, HALF) loads as CLEAN
+    if (value.model == 3.0f && (value.voicing == 2.0f || value.voicing == 3.0f))
+        value.voicing = 1.0f; // S-4KB and A-2520 (retired in 1.3.15) load as CONSOLE
     value.bits = std::clamp(finiteOr(value.bits, defaults.bits),
                             kVintageMinimumBits, kVintageMaximumBits);
     value.rateHz = std::clamp(finiteOr(value.rateHz, defaults.rateHz),

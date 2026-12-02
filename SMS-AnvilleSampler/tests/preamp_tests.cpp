@@ -192,15 +192,15 @@ void airwindowsPorts()
         return out;
     };
     const auto neve = burst(PreampType::n73, 44100.0, 6.0f);
-    const auto api = burst(PreampType::s4kb, 44100.0, 6.0f);
-    const auto ssl = burst(PreampType::a2520, 44100.0, 6.0f);
-    const auto distance = [](const std::vector<float>& a, const std::vector<float>& b) {
-        double sum = 0.0;
-        for (std::size_t i = 2000U; i < a.size(); ++i) sum += std::abs(a[i] - b[i]);
-        return sum / static_cast<double>(a.size() - 2000U);
-    };
-    check(distance(neve, api) > 0.01 && distance(api, ssl) > 0.005 && distance(neve, ssl) > 0.02,
-          "Neve, API and SSL console modes are audibly different");
+    check(!neve.empty(), "CONSOLE (Channel9 Neve) renders");
+    // S-4KB and A-2520 (retired in 1.3.15) load as CONSOLE.
+    for (const float retired : {2.0f, 3.0f}) {
+        sms::dsp::VintageSettings old;
+        old.model = 3.0f;
+        old.voicing = retired;
+        check(sms::dsp::sanitize(old).voicing == 1.0f, "a retired S-4KB or A-2520 type loads as CONSOLE");
+        check(sms::dsp::preampTypeFromValue(retired) == PreampType::n73, "the retired console values map to CONSOLE");
+    }
     for (const double rate : {44100.0, 48000.0, 96000.0, 192000.0})
         for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type)
             for (const float gainDb : {0.0f, 24.0f, 72.0f})
@@ -220,7 +220,7 @@ void consoleCharacter()
     const auto level = [](const PreampType type, const double hz, const float gainDb, const float amplitude) {
         return rmsDb(render(type, amplitude, gainDb, hz));
     };
-    for (const PreampType type : {PreampType::n73, PreampType::s4kb, PreampType::a2520}) {
+    for (const PreampType type : {PreampType::n73}) {
         double worst = 0.0;
         std::cout << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)] << " response vs 1 kHz (dB):";
         for (const double hz : {30.0, 40.0, 60.0, 100.0, 250.0, 500.0, 2000.0, 3500.0, 6000.0, 10000.0}) {
@@ -232,20 +232,6 @@ void consoleCharacter()
         std::cout << '\n';
         check(worst <= 1.0, "a console type is flat within 1 dB from 50 Hz to 10 kHz at low drive");
     }
-    const auto magnitude = [](const std::vector<float>& x, const double hz) {
-        double re = 0.0, im = 0.0;
-        for (std::size_t i = 4800U; i < x.size(); ++i) {
-            const double w = 2.0 * std::numbers::pi * hz * static_cast<double>(i) / kRate;
-            re += x[i] * std::cos(w);
-            im += x[i] * std::sin(w);
-        }
-        return std::hypot(re, im);
-    };
-    const auto ratio = [&](const PreampType type) {
-        const auto out = render(type, 0.3f, 6.0f, 1000.0);
-        return magnitude(out, 2000.0) / magnitude(out, 1000.0);
-    };
-    std::cout << "2nd/1st at 6 dB drive: S-4KB " << ratio(PreampType::s4kb) << " A-2520 " << ratio(PreampType::a2520) << '\n';
 }
 
 void cpuPerType()

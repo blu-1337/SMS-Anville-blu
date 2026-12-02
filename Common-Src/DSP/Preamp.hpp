@@ -12,21 +12,25 @@
 
 namespace sms::dsp {
 
-/** PRE model (Docs/AI/PREAMP.md). N-73, S-4KB, A-2520, TAPE, TUBE and FUZZ are ports of Airwindows
- * algorithms (MIT, AirwindowsPre.hpp: Channel9 Neve/API/SSL cores, ToTape9, Tube2);
+/** PRE model (Docs/AI/PREAMP.md). CONSOLE, TAPE and TUBE are ports of Airwindows
+ * algorithms (MIT, AirwindowsPre.hpp: Channel9 Neve core, ToTape9, Tube2);
  * the other types are original waveshapers with closed-form antiderivatives, evaluated with
  * first-order anti-derivative anti-aliasing (ADAA). Display names are generic on purpose. */
+/** n73 is CONSOLE. s4kb and a2520 (1.3.15) are retired slots that load as CONSOLE; they keep their
+ * numbers so saved TAPE and later types do not move. */
 enum class PreampType : int { clean = 0, n73, s4kb, a2520, tape, tube, fuzz, diode, clip, valve, german, warm };
 inline constexpr int kPreampTypeCount = 12; // RECT (12) and HALF (13) were removed in 1.3.13; saved ones load as CLEAN
 
 inline constexpr std::array<const char*, kPreampTypeCount> kPreampLabels{
-    "CLEAN", "N-73", "S-4KB", "A-2520", "TAPE", "TUBE", "FUZZ", "DIODE", "CLIP", "VALVE", "GERMAN", "WARM"};
+    "CLEAN", "CONSOLE", "CONSOLE", "CONSOLE", "TAPE", "TUBE", "FUZZ", "DIODE", "CLIP", "VALVE", "GERMAN", "WARM"};
 
 [[nodiscard]] inline PreampType preampTypeFromValue(const float value) noexcept
 {
     if (!std::isfinite(value))
         return PreampType::clean;
     const int index = static_cast<int>(std::lround(value));
+    if (index == static_cast<int>(PreampType::s4kb) || index == static_cast<int>(PreampType::a2520))
+        return PreampType::n73; // retired consoles load as CONSOLE
     return index < 0 || index >= kPreampTypeCount ? PreampType::clean : static_cast<PreampType>(index);
 }
 
@@ -54,22 +58,6 @@ template <int Bias1000>
 }
 
 [[nodiscard]] inline Curve tapeCurve(const float u) noexcept { return {std::tanh(u), logCosh(u)}; }
-
-[[nodiscard]] inline Curve consoleCurve(const float u) noexcept
-{
-    const float r = std::sqrt(1.0f + u * u); // S-4KB: tight, symmetric
-    return {u / r, r};
-}
-
-// A-2520: cubic soft clip, hard knee at |u| = 1, odd harmonics.
-[[nodiscard]] inline Curve cubicCurve(const float u) noexcept
-{
-    const float a = std::abs(u);
-    if (a <= 1.0f)
-        return {u - u * u * u * (1.0f / 3.0f), 0.5f * u * u - u * u * u * u * (1.0f / 12.0f)};
-    const float sign = u < 0.0f ? -1.0f : 1.0f;
-    return {sign * (2.0f / 3.0f), 5.0f / 12.0f + (2.0f / 3.0f) * (a - 1.0f)};
-}
 
 // FUZZ: asymmetric hard clip.
 [[nodiscard]] inline Curve fuzzCurve(const float u) noexcept
@@ -162,8 +150,6 @@ public:
         bool asymmetric = false;
         switch (type) {
         case PreampType::n73: y = adaa(biasedTanh<180>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
-        case PreampType::s4kb: y = adaa(consoleCurve, u, previousU_, previousArea_, primed_); break;
-        case PreampType::a2520: y = adaa(cubicCurve, u, previousU_, previousArea_, primed_); break;
         case PreampType::tape: y = adaa(tapeCurve, u, previousU_, previousArea_, primed_); break;
         case PreampType::tube: y = adaa(biasedTanh<550>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::fuzz: y = adaa(fuzzCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
@@ -274,7 +260,7 @@ public:
             reset();
         }
         gain_ = gain;
-        headroom_ = type_ == PreampType::a2520 ? 1.5f : 1.0f;
+        headroom_ = 1.0f;
         // Auto-gain: the more INPUT pushes past 0 dB, the more the output is trimmed back.
         const float drive = std::clamp(std::log2(std::max(gain, 1.0e-3f)) * (1.0f / 2.0f), 0.0f, 1.0f);
         float trim = 1.0f;
@@ -282,7 +268,6 @@ public:
         switch (type_) {
         case PreampType::fuzz: trim = 1.12f; cutoff = 8000.0; break;
         case PreampType::diode: trim = 1.22f; break;
-        case PreampType::s4kb: trim = 1.1f; break;
         case PreampType::tape: cutoff = 14000.0; break;
         case PreampType::german: trim = 1.12f; cutoff = 6500.0; break;
         case PreampType::warm: cutoff = 5000.0; break;
@@ -336,15 +321,13 @@ private:
         awMakeup_ = 1.0f;
         const double rate = sampleRate_;
         switch (type_) {
-        case PreampType::n73: case PreampType::s4kb: case PreampType::a2520: {
+        case PreampType::n73: case PreampType::s4kb: case PreampType::a2520: { // CONSOLE (retired slots map here)
             airwindows_ = true;
-            const int mode = static_cast<int>(type_) - static_cast<int>(PreampType::n73); // Neve, API, SSL
             // Channel9 Drive (density) follows the auto-gain amount: 0.5 (full Spiral) .. 1.0 (+ Density).
-            const auto console = type_ == PreampType::n73 ? colour::Console::neve
-                               : type_ == PreampType::s4kb ? colour::Console::ssl : colour::Console::api;
+            const auto console = colour::Console::neve;
             for (auto& c : engine<std::array<colour::ConsoleVoice, 2>>())
                 c.configure(console, rate, 0.5 + 0.5 * static_cast<double>(drive));
-            awMakeup_ = kConsoleMakeup[mode];
+            awMakeup_ = kConsoleMakeup;
             break;
         }
         case PreampType::tape:
@@ -375,7 +358,7 @@ private:
         return std::abs(y) < 1.0e-20 ? 0.0 : y; // silence decays to an exact zero
     }
 
-    static constexpr float kConsoleMakeup[3] = {0.804f, 0.803f, 0.804f};
+    static constexpr float kConsoleMakeup = 0.804f;
     static constexpr float kTapeMakeup = 1.08f;
     static constexpr float kTubeMakeup = 0.435f;
     static constexpr float kFuzzMakeup = 0.645f;

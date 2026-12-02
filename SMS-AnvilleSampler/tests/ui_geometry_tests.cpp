@@ -3184,7 +3184,7 @@ void vintageGeometryAndMapping()
                 check(apart(knob, layout::vintageModel(t)), "tabs clear of the knobs");
             for (int v = 0; v < 6; ++v)
                 check(apart(knob, layout::vintageVoicing(v)), "voicing row clear of the knobs");
-            for (int slotType = 0; slotType < 11; ++slotType)
+            for (int slotType = 0; slotType < 9; ++slotType)
                 check(apart(knob, layout::vintagePreType(slotType)), "PRE types clear of the knobs");
             row.push_back(knob);
         }
@@ -3199,12 +3199,12 @@ void vintageGeometryAndMapping()
             check((layout::vintageKnobFor(model, knob).width > 0.0f) == vintageKnobShown(module, knob),
                   "layout and visibility agree");
     }
-    for (int slot = 0; slot < 11; ++slot) {
+    for (int slot = 0; slot < 9; ++slot) {
         const auto cell = layout::vintagePreType(slot);
         check(within(cell, layout::vintagePanel) && apart(cell, layout::vintageClose), "PRE type inside the popup");
         for (int i = 0; i < layout::vintageModelCount; ++i)
             check(apart(cell, layout::vintageModel(i)), "PRE type clear of the model row");
-        for (int other = slot + 1; other < 11; ++other)
+        for (int other = slot + 1; other < 9; ++other)
             check(apart(cell, layout::vintagePreType(other)), "PRE types do not overlap");
     }
     check(layout::vintageModelSlot(0) == 0 && layout::vintageModelSlot(3) == 1 &&
@@ -3223,7 +3223,7 @@ void vintageGeometryAndMapping()
           "a PRE type up to 11 survives sanitising, a retired one becomes CLEAN; other models clamp to a voicing");
     char preLabel[48];
     vintageButtonText(preLabel, sizeof(preLabel), entered, false);
-    check(std::string(preLabel) == "VINTAGE: PRE N-73", "PRE shows its type on the button");
+    check(std::string(preLabel) == "VINTAGE: PRE CONSOLE", "PRE shows its type on the button");
 
     sms::dsp::VintageSettings drum;
     drum.model = 1.0f;

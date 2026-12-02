@@ -959,6 +959,15 @@ void vintagePopup()
     check(e.states.size() == 7U && e.states.back().second.rfind("MX12;", 0U) == 0U &&
           e.session.state().mixerSettings.vintage.module[1].driveDb > 0.0f,
           "wheel writes a coalescing mixer edit");
+    {
+        const auto tone = center(layout::vintageKnobFor(1, 3));
+        e.input.mouse(tone, InputButton::left, true);
+        e.input.motion({tone.x, tone.y - 20.0f});
+        e.input.mouse({tone.x, tone.y - 20.0f}, InputButton::left, false);
+        check(gsp(e.states.back().second).toneOctaves > 0.0f &&
+                  e.session.state().mixerSettings.vintage.module[1].toneOctaves > 0.0f,
+              "dragging the GSP1200 TONE knob changes TONE");
+    }
 
     // Outside click and Escape close without click-through.
     e.states.clear();

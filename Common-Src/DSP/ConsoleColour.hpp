@@ -1,13 +1,9 @@
 #pragma once
 
-// Console voices for the PRE model. The saturation core is Airwindows Channel9 (MIT, see
-// AirwindowsPre.hpp); the audible differences between the three consoles are built here from
-// documented circuit character, in original code:
-//   N-73  Neve: Channel9 Neve mode as is (slow highpass corner, wide slew limit).
-//   S-4KB SSL 4000 B/E: tight lows (highpass ahead of the saturation), symmetric odd-harmonic grit,
-//         crisp upper mids (+2.5 dB peak at 3.5 kHz and +1.5 dB shelf above 8 kHz).
-//   A-2520 API 2520 op-amp and output transformer: low-end bump (+3 dB below 90 Hz), forward mids
-//         (+2.5 dB at 1.6 kHz), a little even-harmonic asymmetry from the transformer.
+// Console voices for the PRE model: Airwindows Channel9 (MIT, see AirwindowsPre.hpp) in its
+// Neve, API and SSL modes, ported faithfully. 1.3.14 removed the invented EQ colour (tight lows,
+// presence, low shelf, mids, transformer term): the three consoles differ only by Channel9's own
+// per-mode drive, slew and high-drive harmonic behaviour, and stay flat in the low drive range.
 
 #include "AirwindowsPre.hpp"
 
@@ -75,54 +71,16 @@ class ConsoleVoice {
 public:
     void configure(const Console console, const double sampleRate, const double drive) noexcept
     {
-        console_ = console;
         const int mode = console == Console::neve ? 0 : console == Console::api ? 1 : 2; // Channel9 mode
         core_.configure(mode, sampleRate, drive);
-        if (sampleRate == rate_ && console == designed_)
-            return;
-        rate_ = sampleRate;
-        designed_ = console;
-        pre_.bypass();
-        for (auto& b : post_) b.bypass();
-        dcCoefficient_ = 1.0 - std::exp(-2.0 * airwindows::kPi * 8.0 / sampleRate);
-        if (console == Console::ssl) {
-            pre_.highpass(sampleRate, 90.0, 0.707);
-            post_[0].peak(sampleRate, 3500.0, 0.8, 2.5);
-            post_[1].highShelf(sampleRate, 8000.0, 1.5);
-        } else if (console == Console::api) {
-            post_[0].lowShelf(sampleRate, 90.0, 3.0);
-            post_[1].peak(sampleRate, 1600.0, 0.9, 2.5);
-        }
     }
 
     void reset() noexcept { *this = ConsoleVoice{}; }
 
-    [[nodiscard]] double process(double x) noexcept
-    {
-        if (console_ == Console::ssl) x = pre_.process(x);
-        double y = core_.process(x);
-        if (console_ == Console::api) { // transformer asymmetry: a little second harmonic, DC removed
-            y += 0.2 * y * y;
-            dc_ += dcCoefficient_ * (y - dc_);
-            dc_ = std::abs(dc_) < 1.0e-30 ? 0.0 : dc_;
-            y -= dc_;
-        }
-        if (console_ != Console::neve) {
-            y = post_[0].process(y);
-            y = post_[1].process(y);
-        }
-        return y;
-    }
+    [[nodiscard]] double process(const double x) noexcept { return core_.process(x); }
 
 private:
     airwindows::Channel9 core_{};
-    Biquad pre_{};
-    std::array<Biquad, 2> post_{};
-    Console console_ = Console::neve;
-    Console designed_ = Console::neve;
-    double rate_ = 0.0;
-    double dc_ = 0.0;
-    double dcCoefficient_ = 0.0;
 };
 
 } // namespace sms::dsp::colour

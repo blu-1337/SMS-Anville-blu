@@ -17,8 +17,8 @@ Types 1-6 (Airwindows, double precision, `AirwindowsPre.hpp`; see the table). Th
 | --- | --- | --- | --- |
 | 0 | CLEAN | none | bypass |
 | 1 | N-73 | Airwindows Channel9, Neve mode | highpass, slew clamp |
-| 2 | S-4KB | Channel9 SSL core + tight lows (90 Hz highpass first), +2.5 dB at 3.5 kHz, +1.5 dB shelf above 8 kHz | original colour code |
-| 3 | A-2520 | Channel9 API core + transformer asymmetry (even harmonics, DC removed), +3 dB low shelf at 90 Hz, +2.5 dB at 1.6 kHz | original colour code |
+| 2 | S-4KB | Channel9 SSL mode, faithful, no added EQ (1.3.14) | Airwindows MIT |
+| 3 | A-2520 | Channel9 API mode, faithful, no added EQ (1.3.14) | Airwindows MIT |
 | 4 | TAPE | Airwindows ToTape9 (defaults, no flutter) | makeup 1.08 |
 | 5 | TUBE | Airwindows Tube2 (Tube 0.5) | makeup 0.435 |
 | 6 | FUZZ | original Big Muff style model: highpass 70 Hz, two asinh (antiparallel diode) clippers with first-order ADAA, mid-scooped tone blend | no third-party code; makeup 0.4 |
@@ -45,3 +45,7 @@ The VINTAGE popup grew to 600 x 270. Model buttons are indexed by model value (`
 ## 1.3.13
 
 PRE drive is 0-48 dB (default 9). RECT and HALF were removed: a saved type 12 or 13 (and anything above 11) loads as CLEAN. S-4KB now uses the SSL core and A-2520 the API core (they were swapped in 1.3.11); their colour code is in `ConsoleColour.hpp` and `preamp` tests check a measurable difference (60 Hz tilt, 3.5 kHz tilt, 2nd harmonic). FUZZ replaced Airwindows Distortion (Mojo): a third-party port was not found, so the model above is original. Airwindows Distortion is no longer used.
+
+## 1.3.14
+
+The invented colour on S-4KB and A-2520 (tight lows, presence, low shelf, mids, transformer term) was removed: a real SSL does not cut bass. The three consoles are plain Channel9 modes and differ only by its own per-mode drive, slew and high-drive behaviour. `preamp` test `consoleCharacter` asserts every console is within 1 dB of its 1 kHz level from 50 Hz to 10 kHz and at most 2 dB down at 30 Hz (Channel9's own highpass: N-73 -1.7, S-4KB -1.2, A-2520 -0.9 dB at 30 Hz).

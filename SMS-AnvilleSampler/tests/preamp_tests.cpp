@@ -213,23 +213,25 @@ void airwindowsPorts()
     check(sms::dsp::sanitize(pre).driveDb == 24.0f, "the other models keep the 24 dB limit");
 }
 
-// The three consoles are audibly different at moderate drive: frequency response and harmonics.
+// 1.3.14: the consoles are faithful Channel9 modes with no invented EQ, so at low drive every one
+// is flat within 1 dB from 50 Hz to 10 kHz (Channel9's own highpass takes 1.2-1.7 dB off 30 Hz).
 void consoleCharacter()
 {
     const auto level = [](const PreampType type, const double hz, const float gainDb, const float amplitude) {
         return rmsDb(render(type, amplitude, gainDb, hz));
     };
-    const auto tilt = [&](const PreampType type, const double hz) { // dB relative to 1 kHz at low level
-        return level(type, hz, 0.0f, 0.05f) - level(type, 1000.0, 0.0f, 0.05f);
-    };
-    const double lowApi = tilt(PreampType::a2520, 60.0), lowSsl = tilt(PreampType::s4kb, 60.0);
-    const double topApi = tilt(PreampType::a2520, 3500.0), topSsl = tilt(PreampType::s4kb, 3500.0);
-    std::cout << "60 Hz vs 1 kHz: N-73 " << tilt(PreampType::n73, 60.0) << " S-4KB " << lowSsl << " A-2520 "
-              << lowApi << " dB; 3.5 kHz: S-4KB " << topSsl << " A-2520 " << topApi << " dB\n";
-    check(lowApi - lowSsl > 4.0, "A-2520 has a low-end bump, S-4KB tight lows (60 Hz differs by over 4 dB)");
-    check(topSsl - topApi > 1.0, "S-4KB has crisper upper mids than A-2520");
-    check(std::abs(tilt(PreampType::n73, 60.0) - lowSsl) > 1.0 || std::abs(tilt(PreampType::n73, 60.0) - lowApi) > 1.0,
-          "N-73 differs from both");
+    for (const PreampType type : {PreampType::n73, PreampType::s4kb, PreampType::a2520}) {
+        double worst = 0.0;
+        std::cout << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)] << " response vs 1 kHz (dB):";
+        for (const double hz : {30.0, 40.0, 60.0, 100.0, 250.0, 500.0, 2000.0, 3500.0, 6000.0, 10000.0}) {
+            const double d = level(type, hz, 0.0f, 0.05f) - level(type, 1000.0, 0.0f, 0.05f);
+            std::cout << ' ' << hz << ':' << d;
+            if (hz >= 50.0) worst = std::max(worst, std::abs(d));
+            else check(d > -2.0 && d < 0.5, "below 50 Hz only Channel9's own gentle highpass acts (no boost, under 2 dB down at 30 Hz)");
+        }
+        std::cout << '\n';
+        check(worst <= 1.0, "a console type is flat within 1 dB from 50 Hz to 10 kHz at low drive");
+    }
     const auto magnitude = [](const std::vector<float>& x, const double hz) {
         double re = 0.0, im = 0.0;
         for (std::size_t i = 4800U; i < x.size(); ++i) {
@@ -244,8 +246,6 @@ void consoleCharacter()
         return magnitude(out, 2000.0) / magnitude(out, 1000.0);
     };
     std::cout << "2nd/1st at 6 dB drive: S-4KB " << ratio(PreampType::s4kb) << " A-2520 " << ratio(PreampType::a2520) << '\n';
-    check(ratio(PreampType::a2520) > 2.0 * ratio(PreampType::s4kb) + 0.01,
-          "A-2520 adds clearly more even harmonics than S-4KB");
 }
 
 void cpuPerType()

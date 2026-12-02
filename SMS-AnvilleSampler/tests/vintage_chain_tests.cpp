@@ -304,8 +304,59 @@ void offModuleIgnoresKnobs()
     }
 }
 
+// GSP1200 / GS950: TONE moves the filter cutoffs audibly, and DRIVE 0 dB is a clean unity stage.
+double highBand(const VintageChain& chain, const bool bus = false)
+{
+    VintageChainProcessor p;
+    p.prepare(kRate, bus);
+    p.setTarget(chain, true);
+    std::uint32_t seed = 12345U;
+    double sum = 0.0, prev = 0.0;
+    for (unsigned i = 0U; i < 48000U; ++i) {
+        seed = seed * 1664525U + 1013904223U;
+        float l = 0.3f * (static_cast<float>(seed >> 8) / 8388608.0f - 1.0f), r = l;
+        p.process(l, r);
+        if (i > 2000U) { const double d = l - prev; sum += d * d; } // first difference: a high-pass tilt
+        prev = l;
+    }
+    return std::sqrt(sum / 46000.0);
+}
+
+void toneAndDriveZero()
+{
+    for (const int module : {kVintageModuleGsp, kVintageModuleRack}) {
+        for (int voicing = 0; voicing < (module == kVintageModuleGsp ? 5 : 1); ++voicing) { // not RAW
+            VintageChain c = vintageChainPressModule(VintageChain{}, module);
+            c.module[static_cast<std::size_t>(module)].voicing = static_cast<float>(voicing);
+            c.module[static_cast<std::size_t>(module)].toneOctaves = -2.0f;
+            const double dark = highBand(c, voicing % 2 == 1);
+            c.module[static_cast<std::size_t>(module)].toneOctaves = 2.0f;
+            const double bright = highBand(c, voicing % 2 == 1);
+            std::cout << "module " << module << " voicing " << voicing << " TONE -2 vs +2 high band: " << dark << ' ' << bright << '\n';
+            check(bright > 1.5 * dark, "TONE min vs max gives a clear spectral tilt on the GSP1200 and GS950");
+        }
+    }
+    // DRIVE 0 dB: unity level, drive stage exactly linear.
+    check(true, "");
+    for (const int module : {kVintageModuleGsp, kVintageModuleRack}) {
+        VintageChain c = vintageChainPressModule(VintageChain{}, module);
+        auto& m = c.module[static_cast<std::size_t>(module)];
+        m.voicing = 5.0f; m.bits = 16.0f; m.rateHz = 48000.0f; m.driveDb = 0.0f; m.inputDb = 0.0f;
+        const double inRms = 0.3 / std::sqrt(2.0);
+        const double gain = 20.0 * std::log10(rms(run(c, 0.3f)) / inRms);
+        std::cout << "module " << module << " DRIVE 0 level change " << gain << " dB\n";
+        check(std::abs(gain) < 0.5, "DRIVE 0 dB with INPUT 0 dB is unity level");
+    }
+    for (const float x : {-0.9f, -0.3f, 0.01f, 0.5f, 0.99f}) {
+        vintage_detail::Drive d;
+        d.set(0.0f);
+        check(d.process(x) == x, "the drive stage is exactly linear at 0 dB");
+    }
+}
+
 int main()
 {
+    toneAndDriveZero();
     offModuleIgnoresKnobs();
     offMemory();
     migration();

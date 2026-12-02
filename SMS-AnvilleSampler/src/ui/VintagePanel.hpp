@@ -88,7 +88,7 @@ inline constexpr int kVintageKnobCount = 6;
     case 0: return (v.bits - kVintageMinimumBits) / (kVintageMaximumBits - kVintageMinimumBits);
     case 1: return std::log(v.rateHz / kVintageMinimumRateHz) /
                    std::log(kVintageMaximumRateHz / kVintageMinimumRateHz);
-    case 2: return v.driveDb / kVintageMaximumDriveDb;
+    case 2: return v.driveDb / (v.model == 3.0f ? kVintagePreMaximumDriveDb : kVintageMaximumDriveDb);
     case 3: return (v.toneOctaves + kVintageMaximumToneOctaves) / (2.0f * kVintageMaximumToneOctaves);
     case 4: return v.mix;
     default: return v.resonance;
@@ -110,7 +110,7 @@ inline constexpr int kVintageKnobCount = 6;
         v.rateHz = kVintageMinimumRateHz *
                    std::pow(kVintageMaximumRateHz / kVintageMinimumRateHz, fraction);
         break;
-    case 2: v.driveDb = fraction * kVintageMaximumDriveDb; break;
+    case 2: v.driveDb = fraction * (v.model == 3.0f ? kVintagePreMaximumDriveDb : kVintageMaximumDriveDb); break;
     case 3: v.toneOctaves = (2.0f * fraction - 1.0f) * kVintageMaximumToneOctaves; break;
     case 4: v.mix = fraction; break;
     default: v.resonance = fraction; break;
@@ -137,7 +137,7 @@ inline constexpr int kVintageKnobCount = 6;
     switch (knob) {
     case 0: v.bits = defaults.bits; break;
     case 1: v.rateHz = sms::dsp::defaultRateHz(sms::dsp::vintageModel(v)); break;
-    case 2: v.driveDb = defaults.driveDb; break;
+    case 2: v.driveDb = v.model == 3.0f ? 9.0f : defaults.driveDb; break; // PRE default: 9 dB
     case 3: v.toneOctaves = defaults.toneOctaves; break;
     case 4: v.mix = defaults.mix; break;
     default: v.resonance = defaults.resonance; break;

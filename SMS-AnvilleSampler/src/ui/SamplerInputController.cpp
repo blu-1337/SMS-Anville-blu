@@ -122,7 +122,11 @@ bool SamplerInputController::mouse(const sms::ui::Point position, const InputBut
         fHost.repaintSamplerInput();
         return true;
     }
-    if (fSession.vintagePopup() >= 0) { // modal: no click-through
+    // Modal, except that the level faders work behind it (and keep their drag until release).
+    const bool faderBehind = fMixer.faderDragging() ||
+        (press && button == InputButton::left &&
+         isTarget(targetAt(position), InteractiveType::levelFader));
+    if (fSession.vintagePopup() >= 0 && !faderBehind) { // modal: no click-through
         if (press) {
             fVintage.press(targetAt(position), position, button == InputButton::left,
                            button == InputButton::middle, adjustment);
@@ -699,7 +703,7 @@ bool SamplerInputController::motion(const sms::ui::Point position)
         fVintage.motion(position);
         return true;
     }
-    if (fSession.vintagePopup() >= 0) {
+    if (fSession.vintagePopup() >= 0 && !fMixer.faderDragging()) {
         if (fHover.update(targetAt(position))) fHost.repaintSamplerInput();
         return true;
     }

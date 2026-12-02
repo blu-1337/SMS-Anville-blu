@@ -162,6 +162,49 @@ void drivenSignalGainsHarmonics()
     check(magnitude(clean, 3000.0) < 1.0e-4, "CLEAN adds no harmonics");
 }
 
+// Airwindows ports (AirwindowsPre.hpp): the three console types differ, huge drive and every sample
+// rate stay bounded and finite, and PRE accepts three times the drive of the other models.
+void airwindowsPorts()
+{
+    const auto burst = [](const PreampType type, const double rate, const float gainDb) {
+        Preamp preamp;
+        preamp.prepare(rate);
+        preamp.configure(type, std::pow(10.0f, gainDb / 20.0f));
+        std::vector<float> out;
+        for (unsigned i = 0U; i < 20000U; ++i) {
+            // 6.5 kHz plus a 90 Hz bass: the consoles differ in highpass corner and slew limit
+            const auto t = static_cast<double>(i) / rate;
+            const auto x = static_cast<float>(0.4 * std::sin(2.0 * std::numbers::pi * 6500.0 * t) +
+                                              0.3 * std::sin(2.0 * std::numbers::pi * 90.0 * t));
+            float l = 0.0f, r = 0.0f;
+            preamp.process(x, x, l, r);
+            check(std::isfinite(l) && std::isfinite(r) && std::abs(l) < 4.0f, "port stays bounded and finite");
+            out.push_back(l);
+        }
+        return out;
+    };
+    const auto neve = burst(PreampType::n73, 44100.0, 6.0f);
+    const auto api = burst(PreampType::s4kb, 44100.0, 6.0f);
+    const auto ssl = burst(PreampType::a2520, 44100.0, 6.0f);
+    const auto distance = [](const std::vector<float>& a, const std::vector<float>& b) {
+        double sum = 0.0;
+        for (std::size_t i = 2000U; i < a.size(); ++i) sum += std::abs(a[i] - b[i]);
+        return sum / static_cast<double>(a.size() - 2000U);
+    };
+    check(distance(neve, api) > 0.01 && distance(api, ssl) > 0.005 && distance(neve, ssl) > 0.02,
+          "Neve, API and SSL console modes are audibly different");
+    for (const double rate : {44100.0, 48000.0, 96000.0, 192000.0})
+        for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type)
+            for (const float gainDb : {0.0f, 24.0f, 72.0f})
+                static_cast<void>(burst(static_cast<PreampType>(type), rate, gainDb));
+    sms::dsp::VintageSettings pre;
+    pre.model = 3.0f;
+    pre.driveDb = 200.0f;
+    check(sms::dsp::sanitize(pre).driveDb == 72.0f, "PRE drive reaches 72 dB (three times 24 dB)");
+    pre.model = 1.0f;
+    check(sms::dsp::sanitize(pre).driveDb == 24.0f, "the other models keep the 24 dB limit");
+}
+
 void cpuPerType()
 {
     for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
@@ -257,6 +300,7 @@ int main()
     levelsStayClose();
     drivenSignalGainsHarmonics();
     insideVintage();
+    airwindowsPorts();
     cpuPerType();
     std::cout << "Preamp tests passed\n";
 }

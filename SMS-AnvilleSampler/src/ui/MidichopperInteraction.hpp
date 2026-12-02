@@ -702,8 +702,13 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
     }
 
     if (context.vintagePopup >= 0) { // modal: outside it there is no target
-        if (!uiLayout::vintagePanel.contains(point))
+        if (!uiLayout::vintagePanel.contains(point)) {
+            // The IN/OUT faders stay usable behind the popup: a click on one does not close it.
+            for (int level = 0; level < 2; ++level)
+                if (uiLayout::levelFader(level).contains(point))
+                    return target(InteractiveType::levelFader, level);
             return sms::ui::kNoInteractiveTarget;
+        }
         if (uiLayout::vintageClose.contains(point))
             return target(InteractiveType::vintageClose);
         for (int i = 0; i < uiLayout::vintageModelCount; ++i)

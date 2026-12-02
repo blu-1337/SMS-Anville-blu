@@ -911,6 +911,10 @@ void vintagePopup()
     g.input.mouse({bits.x, bits.y - 40.0f}, InputButton::left, false);
     check(g.states.back().first == "global_vintage" && decoded(g.states.back().second).bits > 8.0f,
           "global knob drag writes global_vintage");
+    g.click(center(layout::levelFader(1)));
+    check(g.session.vintagePopup() == kVintageGlobalTarget, "a click on the OUT fader does not close the popup");
+    g.click(center(layout::levelFader(0)));
+    check(g.session.vintagePopup() == kVintageGlobalTarget, "a click on the IN fader does not close the popup");
     const auto before = g.states.size();
     g.click(center(layout::topGsp));
     check(g.session.vintagePopup() < 0 && g.states.size() == before, "no click-through to header GSP");

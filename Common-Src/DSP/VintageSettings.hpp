@@ -21,6 +21,7 @@ inline constexpr float kVintageMaximumBits = 16.0f;
 inline constexpr float kVintageMinimumRateHz = 4000.0f;
 inline constexpr float kVintageMaximumRateHz = 48000.0f;
 inline constexpr float kVintageMaximumDriveDb = 24.0f;
+inline constexpr float kVintagePreMaximumDriveDb = 3.0f * kVintageMaximumDriveDb; // PRE: 72 dB
 inline constexpr float kVintageMaximumToneOctaves = 2.0f;
 inline constexpr int kVintageVoicingCount = 6;
 
@@ -29,7 +30,7 @@ struct VintageSettings {
     float voicing = 3.0f;    // VintageVoicing, default Open; for the PRE model a PreampType
     float bits = 12.0f;      // 4..16, fractional while smoothing
     float rateHz = kVintageDrumRateHz;
-    float driveDb = 0.0f;    // 0..24
+    float driveDb = 0.0f;    // 0..24 (PRE: 0..72)
     float toneOctaves = 0.0f; // -2..2, scales every model filter cutoff
     float mix = 1.0f;        // 0..1
     float resonance = 0.0f;  // 0..1, rack model only; 0 = authentic non-resonant Butterworth
@@ -68,7 +69,7 @@ struct VintageSettings {
     value.rateHz = std::clamp(finiteOr(value.rateHz, defaults.rateHz),
                               kVintageMinimumRateHz, kVintageMaximumRateHz);
     value.driveDb = std::clamp(finiteOr(value.driveDb, defaults.driveDb), 0.0f,
-                               kVintageMaximumDriveDb);
+                               value.model == 3.0f ? kVintagePreMaximumDriveDb : kVintageMaximumDriveDb);
     value.toneOctaves = std::clamp(finiteOr(value.toneOctaves, defaults.toneOctaves),
                                    -kVintageMaximumToneOctaves, kVintageMaximumToneOctaves);
     value.mix = std::clamp(finiteOr(value.mix, defaults.mix), 0.0f, 1.0f);

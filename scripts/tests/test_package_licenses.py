@@ -63,7 +63,7 @@ class LicensePackagingTests(unittest.TestCase):
             for name in ("LICENSE", "HOST-LINKING-EXCEPTION.txt"):
                 self.assertEqual((output / name).read_bytes(), (ROOT / name).read_bytes())
             notices = (output / "THIRD-PARTY-NOTICES.txt").read_bytes()
-            for name in ("licenses/CLAP-MIT.txt", "licenses/UTF8-decoder.txt",
+            for name in ("licenses/CLAP-MIT.txt", "licenses/UTF8-decoder.txt", "licenses/Airwindows-MIT.txt",
                          "third_party/DPF/LICENSE",
                          "third_party/DPF/dgl/src/resources/LICENSE-DejaVuSans.ttf.txt"):
                 self.assertIn((ROOT / name).read_bytes(), notices)
@@ -87,6 +87,7 @@ class LicensePackagingTests(unittest.TestCase):
         # Ensure the short MIT label was not substituted for either added license.
         self.assertIn((ROOT / "licenses/CLAP-MIT.txt").read_bytes().decode(), notices)
         self.assertIn((ROOT / "licenses/UTF8-decoder.txt").read_bytes().decode(), notices)
+        self.assertIn((ROOT / "licenses/Airwindows-MIT.txt").read_bytes().decode(), notices)
         self.assertLess(len(notices), 120000, "Do not package complete stb implementation headers")
 
     def test_source_archive_manifest_without_git(self):

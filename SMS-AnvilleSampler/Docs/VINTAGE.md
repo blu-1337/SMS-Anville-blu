@@ -11,19 +11,19 @@ A preamp and two 12-bit sampler colours for single pads or the whole mix.
 
 The three models are **independent switches**; any combination can be on, and
 they always run in the order **PRE, then GSP1200 Sampler, then GS950 Unit**.
-Click a model button to switch it on or off. The panel shows the controls of the
-model you clicked last, and every model keeps its own knobs, including an
+The three **tabs** only choose which model's controls the panel shows; the small
+**ON/off** switch under each tab turns that model on or off. Every model keeps its own knobs, including an
 **Output** knob (-24 to +12 dB, 0 dB by default, double-click resets) that applies
 after that model only.
 
 **OFF** switches everything off and remembers which models were on; press it again
 to bring back exactly that set. With nothing on and nothing remembered it does
-nothing. Clicking a model button while OFF is holding a set restores that set and
-then toggles the model you clicked. Older projects load with their one model on.
+nothing. Pressing a model's switch while OFF is holding a set restores that set and
+then toggles that model. Older projects load with their one model on.
 
 ## Models
 
-- **PRE**: a preamp saturator. Pick one of 13 types (consoles N-73, S-4KB, A-2520; TAPE; tubes TUBE, VALVE, WARM; grit GERMAN, DIODE, FUZZ; CLIP; effects RECT, HALF), then raise **Drive** and set **Mix**. It leaves the pad's read alone.
+- **PRE**: a preamp saturator. Pick one of 11 types (consoles N-73, S-4KB, A-2520; TAPE; tubes TUBE, VALVE, WARM; grit GERMAN, DIODE, FUZZ; CLIP), then raise **Drive** and set **Mix**. It leaves the pad's read alone.
 - **GSP1200 Sampler**: drum-machine colour with a voicing row: **Sweep** (filter
   moves on each hit), **Dark**, **Mid**, **Open**, **Bright**, **Raw** (no filter).
 - **GS950 Unit**: rack-sampler colour with a steep filter and **Resonance**.
@@ -37,7 +37,7 @@ that pitch behaviour on every pad.
 
 ## Knobs
 
-**Bits**, **Rate**, **Drive** (PRE goes up to 72 dB, the others 24 dB), **Tone** (moves the filter),
+**Bits**, **Rate**, **Drive** (PRE goes up to 48 dB, the others 24 dB), **Tone** (moves the filter),
 **Mix**, **Resonance** (GS950 Unit only) and **Output**.
 
 Drag up or down, or use the wheel. Double-click or middle-click resets a knob.

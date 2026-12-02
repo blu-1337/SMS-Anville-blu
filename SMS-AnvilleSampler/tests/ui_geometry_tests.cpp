@@ -3136,7 +3136,8 @@ void vintageGeometryAndMapping()
     std::vector<sms::ui::Rect> controls{layout::vintageClose};
     for (int i = 0; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageModel(i));
     for (int i = 0; i < 6; ++i) controls.push_back(layout::vintageVoicing(i));
-    for (int i = 0; i < 6; ++i) controls.push_back(layout::vintageKnob(i));
+    for (int i = 1; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageToggle(i));
+    for (int i = 0; i < 7; ++i) controls.push_back(layout::vintageKnob(i));
     check(within(layout::vintagePanel, layout::mainPanel), "vintage popup stays inside the main panel");
     for (std::size_t i = 0; i < controls.size(); ++i) {
         check(within(controls[i], layout::vintagePanel), "popup control inside the popup");
@@ -3146,14 +3147,39 @@ void vintageGeometryAndMapping()
     for (int i = 0; i < 6; ++i)
         check(within(layout::vintageValueLabel(i), layout::vintageKnob(i)), "value label under its knob");
     // PRE: its 13 type buttons replace the voicing row, stay in the popup and clear the knobs.
-    for (int slot = 0; slot < 13; ++slot) {
+    {
+        // PRE arrangement: DRIVE is the largest, MIX and OUTPUT flank it with equal gaps, centred on it.
+        const auto drive = layout::vintagePreKnob(2), mix = layout::vintagePreKnob(4), out = layout::vintagePreKnob(6);
+        check(drive.width > mix.width && drive.height > mix.height && mix.width == out.width &&
+                  std::abs((drive.x - (mix.x + mix.width)) - (out.x - (drive.x + drive.width))) < 0.01f &&
+                  std::abs((drive.y + drive.height * 0.5f) - (mix.y + mix.height * 0.5f)) < 0.01f &&
+                  std::abs(mix.y - out.y) < 0.01f,
+              "PRE knobs: DRIVE largest, even spacing, aligned centres");
+        const sms::ui::Rect row[] = {drive, mix, out, layout::vintagePreValueLabel(2), layout::vintagePreValueLabel(4),
+                                     layout::vintagePreValueLabel(6)};
+        for (int a = 0; a < 3; ++a)
+            check(within(row[a], layout::vintagePanel) && within(row[3 + a], layout::vintagePanel),
+                  "PRE knobs and readouts inside the popup");
+        check(within(row[3], drive) && within(row[4], mix) && within(row[5], out), "readouts under their knobs");
+        check(apart(mix, drive) && apart(out, drive) && apart(mix, out), "PRE knobs do not overlap");
+        for (int slot = 0; slot < 11; ++slot)
+            for (int k = 0; k < 6; ++k)
+                check(apart(layout::vintagePreType(slot), row[k]), "PRE types clear of the PRE knobs");
+        for (int i = 1; i < layout::vintageModelCount; ++i)
+            for (int k = 0; k < 6; ++k)
+                check(apart(layout::vintageToggle(i), row[k]) && apart(layout::vintageModel(i), row[k]),
+                      "tabs and switches clear of the PRE knobs");
+    }
+    for (int slot = 0; slot < 11; ++slot) {
         const auto cell = layout::vintagePreType(slot);
         check(within(cell, layout::vintagePanel) && apart(cell, layout::vintageClose), "PRE type inside the popup");
         for (int i = 0; i < layout::vintageModelCount; ++i)
             check(apart(cell, layout::vintageModel(i)), "PRE type clear of the model row");
-        for (int i = 0; i < 6; ++i)
+        for (int i = 0; i < 7; ++i)
             check(apart(cell, layout::vintageKnob(i)), "PRE type clear of the knobs");
-        for (int other = slot + 1; other < 13; ++other)
+        for (int i = 1; i < layout::vintageModelCount; ++i)
+            check(apart(cell, layout::vintageToggle(i)), "PRE type clear of the switches");
+        for (int other = slot + 1; other < 11; ++other)
             check(apart(cell, layout::vintagePreType(other)), "PRE types do not overlap");
     }
     check(layout::vintageModelSlot(0) == 0 && layout::vintageModelSlot(3) == 1 &&
@@ -3167,9 +3193,9 @@ void vintageGeometryAndMapping()
     const auto entered = vintageChainPress(sms::dsp::VintageChain{}, 3);
     check(entered.enabled == 1U && entered.module[0].voicing == 1.0f && entered.module[0].driveDb == 9.0f,
           "choosing PRE switches it on with a type and some drive");
-    pre.voicing = 13.0f;
-    check(sms::dsp::sanitize(pre).voicing == 13.0f && sms::dsp::sanitize(sms::dsp::VintageSettings{1.0f, 13.0f}).voicing == 5.0f,
-          "a PRE type up to 13 survives sanitising; other models clamp to a voicing");
+    pre.voicing = 11.0f;
+    check(sms::dsp::sanitize(pre).voicing == 11.0f && sms::dsp::sanitize(sms::dsp::VintageSettings{3.0f, 13.0f}).voicing == 0.0f && sms::dsp::sanitize(sms::dsp::VintageSettings{1.0f, 13.0f}).voicing == 5.0f,
+          "a PRE type up to 11 survives sanitising, a retired one becomes CLEAN; other models clamp to a voicing");
     char preLabel[48];
     vintageButtonText(preLabel, sizeof(preLabel), entered, false);
     check(std::string(preLabel) == "VINTAGE: PRE N-73", "PRE shows its type on the button");

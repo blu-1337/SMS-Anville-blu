@@ -21,7 +21,7 @@ inline constexpr float kVintageMaximumBits = 16.0f;
 inline constexpr float kVintageMinimumRateHz = 4000.0f;
 inline constexpr float kVintageMaximumRateHz = 48000.0f;
 inline constexpr float kVintageMaximumDriveDb = 24.0f;
-inline constexpr float kVintagePreMaximumDriveDb = 3.0f * kVintageMaximumDriveDb; // PRE: 72 dB
+inline constexpr float kVintagePreMaximumDriveDb = 2.0f * kVintageMaximumDriveDb; // PRE: 48 dB
 inline constexpr float kVintageMaximumToneOctaves = 2.0f;
 inline constexpr float kVintageMinimumOutputDb = -24.0f; // per-module OUTPUT, after the module
 inline constexpr float kVintageMaximumOutputDb = 12.0f;
@@ -32,7 +32,7 @@ struct VintageSettings {
     float voicing = 3.0f;    // VintageVoicing, default Open; for the PRE model a PreampType
     float bits = 12.0f;      // 4..16, fractional while smoothing
     float rateHz = kVintageDrumRateHz;
-    float driveDb = 0.0f;    // 0..24 (PRE: 0..72)
+    float driveDb = 0.0f;    // 0..24 (PRE: 0..48)
     float toneOctaves = 0.0f; // -2..2, scales every model filter cutoff
     float mix = 1.0f;        // 0..1
     float resonance = 0.0f;  // 0..1, rack model only; 0 = authentic non-resonant Butterworth
@@ -65,8 +65,9 @@ struct VintageSettings {
     };
     value.model = std::clamp(std::round(finiteOr(value.model, defaults.model)), 0.0f, 3.0f);
     value.voicing = std::clamp(std::round(finiteOr(value.voicing, defaults.voicing)), 0.0f,
-                               static_cast<float>(value.model == 3.0f ? kPreampTypeCount - 1
-                                                                       : kVintageVoicingCount - 1));
+                               static_cast<float>(value.model == 3.0f ? 255 : kVintageVoicingCount - 1));
+    if (value.model == 3.0f && value.voicing > static_cast<float>(kPreampTypeCount - 1))
+        value.voicing = 0.0f; // a retired PRE type (RECT, HALF) loads as CLEAN
     value.bits = std::clamp(finiteOr(value.bits, defaults.bits),
                             kVintageMinimumBits, kVintageMaximumBits);
     value.rateHz = std::clamp(finiteOr(value.rateHz, defaults.rateHz),

@@ -8,25 +8,26 @@
 #include <variant>
 
 #include "AirwindowsPre.hpp"
+#include "ConsoleColour.hpp"
 
 namespace sms::dsp {
 
 /** PRE model (Docs/AI/PREAMP.md). N-73, S-4KB, A-2520, TAPE, TUBE and FUZZ are ports of Airwindows
- * algorithms (MIT, AirwindowsPre.hpp: Channel9 Neve/API/SSL, ToTape9, Tube2, Distortion Mojo);
+ * algorithms (MIT, AirwindowsPre.hpp: Channel9 Neve/API/SSL cores, ToTape9, Tube2);
  * the other types are original waveshapers with closed-form antiderivatives, evaluated with
  * first-order anti-derivative anti-aliasing (ADAA). Display names are generic on purpose. */
-enum class PreampType : int { clean = 0, n73, s4kb, a2520, tape, tube, fuzz, diode, clip, valve, german, warm, rect, half };
-inline constexpr int kPreampTypeCount = 14; // new types are appended: saved indices stay valid
+enum class PreampType : int { clean = 0, n73, s4kb, a2520, tape, tube, fuzz, diode, clip, valve, german, warm };
+inline constexpr int kPreampTypeCount = 12; // RECT (12) and HALF (13) were removed in 1.3.13; saved ones load as CLEAN
 
 inline constexpr std::array<const char*, kPreampTypeCount> kPreampLabels{
-    "CLEAN", "N-73", "S-4KB", "A-2520", "TAPE", "TUBE", "FUZZ", "DIODE", "CLIP", "VALVE", "GERMAN", "WARM", "RECT", "HALF"};
+    "CLEAN", "N-73", "S-4KB", "A-2520", "TAPE", "TUBE", "FUZZ", "DIODE", "CLIP", "VALVE", "GERMAN", "WARM"};
 
 [[nodiscard]] inline PreampType preampTypeFromValue(const float value) noexcept
 {
     if (!std::isfinite(value))
         return PreampType::clean;
-    return static_cast<PreampType>(std::clamp(static_cast<int>(std::lround(value)), 0,
-                                              kPreampTypeCount - 1));
+    const int index = static_cast<int>(std::lround(value));
+    return index < 0 || index >= kPreampTypeCount ? PreampType::clean : static_cast<PreampType>(index);
 }
 
 namespace preamp_detail {
@@ -123,17 +124,6 @@ template <int Bias1000>
     return {((u + a) / r - a / r0) / slope, (r - u * (a / r0)) / slope};
 }
 
-// RECT: full-wave rectifier |tanh(u)| (octave-up grit); HALF: half-wave max(tanh(u), 0).
-[[nodiscard]] inline Curve rectCurve(const float u) noexcept
-{
-    return {std::abs(std::tanh(u)), logCosh(u)};
-}
-
-[[nodiscard]] inline Curve halfCurve(const float u) noexcept
-{
-    return u > 0.0f ? Curve{std::tanh(u), logCosh(u)} : Curve{0.0f, 0.0f};
-}
-
 template <typename Shape>
 [[nodiscard]] inline float adaa(const Shape& shape, const float u, float& previousU,
                                 float& previousArea, bool& primed) noexcept
@@ -182,8 +172,6 @@ public:
         case PreampType::valve: y = adaa(valveCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::german: y = adaa(biasedTanh<350>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::warm: y = adaa(biasedTanh<300>, u, previousU_, previousArea_, primed_); asymmetric = true; break;
-        case PreampType::rect: y = adaa(rectCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
-        case PreampType::half: y = adaa(halfCurve, u, previousU_, previousArea_, primed_); asymmetric = true; break;
         case PreampType::clean: return input;
         }
         y *= headroom * makeup;
@@ -216,6 +204,59 @@ private:
     bool primed_ = false;
 };
 
+/** FUZZ: a Big Muff style model in original code (documented topology, no third-party source):
+ * input highpass, two cascaded antiparallel-diode clippers (asinh, first-order ADAA) with an
+ * interstage trim, then the mid-scooped tone blend (lowpass 800 Hz + highpass 2.2 kHz). */
+class FuzzMuff {
+public:
+    void configure(const double sampleRate) noexcept
+    {
+        if (sampleRate == rate_) return;
+        rate_ = sampleRate;
+        hp_.highpass(sampleRate, 70.0, 0.707);
+        low_ = 1.0 - std::exp(-2.0 * airwindows::kPi * 800.0 / sampleRate);
+        high_ = 1.0 - std::exp(-2.0 * airwindows::kPi * 2200.0 / sampleRate);
+    }
+    void reset() noexcept
+    {
+        const double rate = rate_;
+        *this = FuzzMuff{};
+        configure(rate);
+    }
+
+    [[nodiscard]] double process(double x) noexcept
+    {
+        x = hp_.process(x);
+        const double a = stage(x * 2.5, p1_, a1_, primed1_) * 0.4;
+        const double b = stage(a * 3.0, p2_, a2_, primed2_);
+        lowState_ += low_ * (b - lowState_);
+        highState_ += high_ * (b - highState_);
+        lowState_ = std::abs(lowState_) < 1.0e-30 ? 0.0 : lowState_;
+        highState_ = std::abs(highState_) < 1.0e-30 ? 0.0 : highState_;
+        return 0.7 * lowState_ + 0.7 * (b - highState_);
+    }
+
+private:
+    static double stage(const double u, double& previous, double& previousArea, bool& primed) noexcept
+    {
+        const double area = u * std::asinh(u) - std::sqrt(1.0 + u * u);
+        double out = std::asinh(u);
+        if (primed && std::abs(u - previous) > 1.0e-6)
+            out = (area - previousArea) / (u - previous);
+        else if (primed)
+            out = std::asinh(0.5 * (u + previous));
+        primed = true;
+        previous = u;
+        previousArea = area;
+        return out;
+    }
+
+    colour::Biquad hp_{};
+    double rate_ = 0.0, low_ = 0.0, high_ = 0.0, lowState_ = 0.0, highState_ = 0.0;
+    double p1_ = 0.0, a1_ = 0.0, p2_ = 0.0, a2_ = 0.0;
+    bool primed1_ = false, primed2_ = false;
+};
+
 /** Stereo preamp on the monitored input. CLEAN never touches the signal. */
 class Preamp {
 public:
@@ -245,12 +286,10 @@ public:
         case PreampType::tape: cutoff = 14000.0; break;
         case PreampType::german: trim = 1.12f; cutoff = 6500.0; break;
         case PreampType::warm: cutoff = 5000.0; break;
-        case PreampType::rect: break;
-        case PreampType::half: trim = 1.7f; break;
         default: break;
         }
         configureAirwindows(drive);
-        makeup_ = type_ == PreampType::half ? trim : 1.0f + (trim - 1.0f) * drive; // HALF always loses 5 dB
+        makeup_ = 1.0f + (trim - 1.0f) * drive;
         tone_ = cutoff > 0.0
             ? static_cast<float>(1.0 - std::exp(-6.283185307179586 * cutoff / sampleRate_)) : 0.0f;
         bodyCoefficient_ = type_ == PreampType::warm
@@ -301,8 +340,10 @@ private:
             airwindows_ = true;
             const int mode = static_cast<int>(type_) - static_cast<int>(PreampType::n73); // Neve, API, SSL
             // Channel9 Drive (density) follows the auto-gain amount: 0.5 (full Spiral) .. 1.0 (+ Density).
-            for (auto& c : engine<std::array<airwindows::Channel9, 2>>())
-                c.configure(mode, rate, 0.5 + 0.5 * static_cast<double>(drive));
+            const auto console = type_ == PreampType::n73 ? colour::Console::neve
+                               : type_ == PreampType::s4kb ? colour::Console::ssl : colour::Console::api;
+            for (auto& c : engine<std::array<colour::ConsoleVoice, 2>>())
+                c.configure(console, rate, 0.5 + 0.5 * static_cast<double>(drive));
             awMakeup_ = kConsoleMakeup[mode];
             break;
         }
@@ -318,7 +359,7 @@ private:
             break;
         case PreampType::fuzz:
             airwindows_ = true;
-            for (auto& d : engine<std::array<airwindows::DistortionMojo, 2>>()) d.configure(rate);
+            for (auto& d : engine<std::array<FuzzMuff, 2>>()) d.configure(rate);
             awMakeup_ = kFuzzMakeup * (1.0f + 0.4f * drive); // the fold loses level when driven
             break;
         default: break;
@@ -340,8 +381,8 @@ private:
     static constexpr float kFuzzMakeup = 0.645f;
 
     // One engine at a time: the active type's state only (ToTape9 is the largest).
-    std::variant<std::monostate, std::array<airwindows::Channel9, 2>, std::array<airwindows::ToTape9, 2>,
-                 std::array<airwindows::Tube2, 2>, std::array<airwindows::DistortionMojo, 2>> aw_{};
+    std::variant<std::monostate, std::array<colour::ConsoleVoice, 2>, std::array<airwindows::ToTape9, 2>,
+                 std::array<airwindows::Tube2, 2>, std::array<FuzzMuff, 2>> aw_{};
     bool airwindows_ = false;
     float awMakeup_ = 1.0f;
     PreampChannel left_;

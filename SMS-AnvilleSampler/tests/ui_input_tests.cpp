@@ -806,17 +806,17 @@ void vintagePre()
             e.click(center(layout::padVintage));
         }
         e.states.clear();
-        e.click(center(layout::vintageModel(3)));
+        e.click(center(layout::vintageToggle(3)));
         check(e.states.size() == 1U && decoded(e.states.back().second).enabled == 1U &&
                   decoded(e.states.back().second).module[0].voicing == 1.0f &&
                   decoded(e.states.back().second).module[0].driveDb == 9.0f,
               "the PRE button switches PRE on, starting on N-73 with some drive");
-        e.click(center(layout::vintagePreType(7))); // slot 7 = WARM (type 11)
+        e.click(center(layout::vintagePreType(6))); // slot 6 = WARM (type 11)
         check(e.states.size() == 2U && decoded(e.states.back().second).module[0].voicing == 11.0f,
               "a PRE type click sends one write with the type");
         e.click(center(layout::vintageKnob(0)));
         check(e.states.size() == 2U, "PRE has no BITS knob");
-        e.click(center(layout::vintageModel(1)));
+        e.click(center(layout::vintageToggle(1)));
         check(decoded(e.states.back().second).enabled == 3U &&
                   decoded(e.states.back().second).module[0].voicing == 11.0f,
               "the GSP button adds GSP1200 and keeps PRE and its type");
@@ -837,8 +837,8 @@ void vintageChainButtons()
     g.click(center(layout::vintageModel(0)));
     g.click(center(layout::vintageModel(0)));
     check(g.states.empty(), "OFF with nothing on does nothing, however often it is pressed");
-    g.click(center(layout::vintageModel(3)));
-    g.click(center(layout::vintageModel(2)));
+    g.click(center(layout::vintageToggle(3)));
+    g.click(center(layout::vintageToggle(2)));
     check(decoded(g.states.back().second).enabled == 5U, "PRE and GS950 on together (any combination)");
     g.click(center(layout::vintageModel(0)));
     auto chain = decoded(g.states.back().second);
@@ -847,21 +847,21 @@ void vintageChainButtons()
     chain = decoded(g.states.back().second);
     check(chain.enabled == 5U && chain.remembered == 0U, "OFF again restores exactly that set");
     g.click(center(layout::vintageModel(0)));
-    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageToggle(1)));
     chain = decoded(g.states.back().second);
     check(chain.enabled == 7U && chain.remembered == 0U,
           "a module button while bypassed restores the set, then toggles that module (GSP joins)");
     g.click(center(layout::vintageModel(0)));
-    g.click(center(layout::vintageModel(3)));
+    g.click(center(layout::vintageToggle(3)));
     chain = decoded(g.states.back().second);
     check(chain.enabled == 6U, "pressing a remembered module while bypassed leaves it off");
-    g.click(center(layout::vintageModel(3)));
-    g.click(center(layout::vintageModel(1)));
-    g.click(center(layout::vintageModel(2)));
+    g.click(center(layout::vintageToggle(3)));
+    g.click(center(layout::vintageToggle(1)));
+    g.click(center(layout::vintageToggle(2)));
     g.click(center(layout::vintageModel(0)));
     check(decoded(g.states.back().second).enabled == 0U, "OFF after switching the last module off still does nothing");
     // A module keeps its own knobs while switched off.
-    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageToggle(1)));
     const auto drive = center(layout::vintageKnob(2));
     g.input.mouse(drive, InputButton::left, true);
     g.input.motion({drive.x, drive.y - 30.0f});
@@ -869,9 +869,17 @@ void vintageChainButtons()
     const auto tuned = decoded(g.states.back().second);
     check(tuned.module[1].driveDb > 0.0f && tuned.module[0].driveDb == 9.0f && tuned.module[2].driveDb == 0.0f,
           "each module has its own DRIVE");
-    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageToggle(1)));
+    const auto enabledBefore = decoded(g.states.back().second).enabled;
+    const auto writes = g.states.size();
     g.click(center(layout::vintageModel(2)));
-    check(g.session.vintageModule() == 2, "the panel shows the module clicked last");
+    check(g.session.vintageModule() == 2 && g.states.size() == writes,
+          "a tab only shows its module: it never switches it on or off");
+    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageModel(3)));
+    check(g.session.vintageModule() == 0 && g.states.size() == writes && enabledBefore == decoded(g.states.back().second).enabled,
+          "tabs change the shown controls without any write");
+    g.click(center(layout::vintageModel(2)));
     const auto out = center(layout::vintageKnob(6));
     g.input.mouse(out, InputButton::left, true);
     g.input.motion({out.x, out.y - 20.0f});
@@ -902,17 +910,17 @@ void vintagePopup()
     e.states.clear();
     e.click(center(layout::padVintage));
     check(e.session.vintagePopup() == 0 && e.states.empty(), "pad button opens the popup");
-    e.click(center(layout::vintageModel(2)));
+    e.click(center(layout::vintageToggle(2)));
     check(e.states.size() == 1U && e.states.back().first == kPadMixerStateKeys[0] &&
           decoded(e.states.back().second).enabled == 4U &&
           decoded(e.states.back().second).module[2].rateHz == 40000.0f &&
           e.session.state().mixerSettings.vintage.enabled == 4U, "a module click sends one write");
-    e.click(center(layout::vintageModel(2)));
+    e.click(center(layout::vintageToggle(2)));
     check(e.states.size() == 2U && decoded(e.states.back().second).enabled == 0U,
           "re-clicking a module toggles it off");
     e.click(center(layout::vintageVoicing(1)));
     check(e.states.size() == 2U, "voicing is not offered for the GS950 Unit");
-    e.click(center(layout::vintageModel(1)));
+    e.click(center(layout::vintageToggle(1)));
     e.click(center(layout::vintageVoicing(1)));
     check(e.states.size() == 4U && gsp(e.states.back().second).voicing == 1.0f &&
           gsp(e.states.back().second).rateHz == sms::dsp::kVintageDrumRateHz, "voicing click");
@@ -978,7 +986,7 @@ void vintagePopup()
     g.states.clear();
     g.click(center(layout::globalVintage));
     check(g.session.vintagePopup() == kVintageGlobalTarget, "global button opens the global popup");
-    g.click(center(layout::vintageModel(1)));
+    g.click(center(layout::vintageToggle(1)));
     check(g.states.size() == 1U && g.states.back().first == "global_vintage" &&
           decoded(g.states.back().second).enabled == 6U, "global module click persists");
     const auto bits = center(layout::vintageKnob(0));

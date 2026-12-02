@@ -48,10 +48,16 @@ void VintagePanelController::press(const sms::ui::InteractiveTarget clicked,
         fDragStart = fDragValue = current;
         fDragAdjustment = adjustment;
     } else if (isTarget(clicked, InteractiveType::vintageModel)) {
-        // OFF is the memory bypass; a module button toggles it and shows its controls.
+        // A tab only shows its module; OFF is the memory bypass.
         const int module = vintageModuleOfModel(clicked.index);
         if (module >= 0)
             fSession.selectVintageModule(module);
+        else
+            commit(popup, vintageChainPress(chain, clicked.index));
+    } else if (isTarget(clicked, InteractiveType::vintageToggle)) {
+        // The switch under a tab: shows that module and toggles it (while OFF holds a set it
+        // first restores the set, then toggles this module).
+        fSession.selectVintageModule(vintageModuleOfModel(clicked.index));
         commit(popup, vintageChainPress(chain, clicked.index));
     } else if (isTarget(clicked, InteractiveType::vintageVoicing)) {
         auto next = current;

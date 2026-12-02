@@ -128,7 +128,8 @@ void drawViewportControls(const ViewRenderContext& ctx, const sms::ui::Rect zoom
 void drawMixerKnob(const ViewRenderContext& ctx, const sms::ui::Rect bounds,
                    const InteractiveType type, const int index, const char* const label,
                    const float value, const float minimum, const float maximum,
-                   const char* const display)
+                   const char* const display, const float knobRadius, const float knobCenterY,
+                   const float valueY)
 {
     const auto& colors = sms::ui::dpf::theme();
     ctx.canvas.fontFace(NANOVG_DEJAVU_SANS_TTF);
@@ -158,13 +159,13 @@ void drawMixerKnob(const ViewRenderContext& ctx, const sms::ui::Rect bounds,
                   editing ? ctx.state.mixerValueEntryText : display, editing ? "_" : "");
     ctx.canvas.textAlign(DGL_NAMESPACE::NanoVG::ALIGN_CENTER | DGL_NAMESPACE::NanoVG::ALIGN_TOP);
     ctx.canvas.fillColor(colors.contentPrimary);
-    text(ctx, bounds.x + bounds.width * 0.5f, bounds.y + 56.0f, entry, nullptr);
+    text(ctx, bounds.x + bounds.width * 0.5f, bounds.y + valueY, entry, nullptr);
     float normalized = bipolarKnobPosition(value, minimum, maximum);
     // LOWPASS sweeps right to left: 100% (lowest cutoff) sits at the left end, so both
     // filter knobs read as a cutoff that rises from left to right. Stored values are unchanged.
     if (std::strcmp(label, "LOWPASS") == 0)
         normalized = 1.0f - normalized;
-    sms::ui::dpf::drawKnob(ctx.canvas, bounds.x + bounds.width * 0.5f, bounds.y + 31.0f, 16.0f,
+    sms::ui::dpf::drawKnob(ctx.canvas, bounds.x + bounds.width * 0.5f, bounds.y + knobCenterY, knobRadius,
                            normalized, colors.controlAccent, hovered(ctx, type, index));
 }
 

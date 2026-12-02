@@ -67,7 +67,8 @@ void cleanIsExact()
                   std::bit_cast<std::uint32_t>(x),
               "the CLEAN channel returns its input bit for bit");
     check(sms::dsp::preampTypeFromValue(-3.0f) == PreampType::clean &&
-              sms::dsp::preampTypeFromValue(99.0f) == PreampType::half &&
+              sms::dsp::preampTypeFromValue(99.0f) == PreampType::clean &&
+              sms::dsp::preampTypeFromValue(13.0f) == PreampType::clean && // retired RECT / HALF &&
               sms::dsp::preampTypeFromValue(std::nanf("")) == PreampType::clean &&
               sms::dsp::preampTypeFromValue(4.2f) == PreampType::tape,
           "a stored type is clamped and rounded");
@@ -108,8 +109,8 @@ void levelsStayClose()
 {
     // Unity small-signal gain; driven levels differ by only a few dB across types.
     for (int type = 1; type < sms::dsp::kPreampTypeCount; ++type) {
-        const bool rectifier = type == static_cast<int>(PreampType::rect) ||
-                               type == static_cast<int>(PreampType::half);
+        // FUZZ is a compressive effect: its small-signal level is not unity by design.
+        const bool rectifier = type == static_cast<int>(PreampType::fuzz);
         const auto quiet = render(static_cast<PreampType>(type), 0.01f, 0.0f);
         std::cout << "quiet " << sms::dsp::kPreampLabels[static_cast<std::size_t>(type)] << ": "
                   << rmsDb(quiet) - rmsDb(render(PreampType::clean, 0.01f, 0.0f)) << " dB\n";
@@ -207,9 +208,44 @@ void airwindowsPorts()
     sms::dsp::VintageSettings pre;
     pre.model = 3.0f;
     pre.driveDb = 200.0f;
-    check(sms::dsp::sanitize(pre).driveDb == 72.0f, "PRE drive reaches 72 dB (three times 24 dB)");
+    check(sms::dsp::sanitize(pre).driveDb == 48.0f, "PRE drive reaches 48 dB (twice 24 dB)");
     pre.model = 1.0f;
     check(sms::dsp::sanitize(pre).driveDb == 24.0f, "the other models keep the 24 dB limit");
+}
+
+// The three consoles are audibly different at moderate drive: frequency response and harmonics.
+void consoleCharacter()
+{
+    const auto level = [](const PreampType type, const double hz, const float gainDb, const float amplitude) {
+        return rmsDb(render(type, amplitude, gainDb, hz));
+    };
+    const auto tilt = [&](const PreampType type, const double hz) { // dB relative to 1 kHz at low level
+        return level(type, hz, 0.0f, 0.05f) - level(type, 1000.0, 0.0f, 0.05f);
+    };
+    const double lowApi = tilt(PreampType::a2520, 60.0), lowSsl = tilt(PreampType::s4kb, 60.0);
+    const double topApi = tilt(PreampType::a2520, 3500.0), topSsl = tilt(PreampType::s4kb, 3500.0);
+    std::cout << "60 Hz vs 1 kHz: N-73 " << tilt(PreampType::n73, 60.0) << " S-4KB " << lowSsl << " A-2520 "
+              << lowApi << " dB; 3.5 kHz: S-4KB " << topSsl << " A-2520 " << topApi << " dB\n";
+    check(lowApi - lowSsl > 4.0, "A-2520 has a low-end bump, S-4KB tight lows (60 Hz differs by over 4 dB)");
+    check(topSsl - topApi > 1.0, "S-4KB has crisper upper mids than A-2520");
+    check(std::abs(tilt(PreampType::n73, 60.0) - lowSsl) > 1.0 || std::abs(tilt(PreampType::n73, 60.0) - lowApi) > 1.0,
+          "N-73 differs from both");
+    const auto magnitude = [](const std::vector<float>& x, const double hz) {
+        double re = 0.0, im = 0.0;
+        for (std::size_t i = 4800U; i < x.size(); ++i) {
+            const double w = 2.0 * std::numbers::pi * hz * static_cast<double>(i) / kRate;
+            re += x[i] * std::cos(w);
+            im += x[i] * std::sin(w);
+        }
+        return std::hypot(re, im);
+    };
+    const auto ratio = [&](const PreampType type) {
+        const auto out = render(type, 0.3f, 6.0f, 1000.0);
+        return magnitude(out, 2000.0) / magnitude(out, 1000.0);
+    };
+    std::cout << "2nd/1st at 6 dB drive: S-4KB " << ratio(PreampType::s4kb) << " A-2520 " << ratio(PreampType::a2520) << '\n';
+    check(ratio(PreampType::a2520) > 2.0 * ratio(PreampType::s4kb) + 0.01,
+          "A-2520 adds clearly more even harmonics than S-4KB");
 }
 
 void cpuPerType()
@@ -308,6 +344,7 @@ int main()
     drivenSignalGainsHarmonics();
     insideVintage();
     airwindowsPorts();
+    consoleCharacter();
     cpuPerType();
     std::cout << "Preamp tests passed\n";
 }

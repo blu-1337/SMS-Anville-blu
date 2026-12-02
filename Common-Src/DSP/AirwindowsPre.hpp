@@ -8,7 +8,6 @@
 //   Channel9  -> Channel9   (Neve / API / SSL console modes)
 //   ToTape9   -> ToTape9    (Dubly encode, hysteresis, TapeHack2/TapeHack, head bump, Dubly decode)
 //   Tube2     -> Tube2
-//   Distortion (Mojo mode)  -> Distortion
 // Changes from the originals: one channel per object; the 1e-17 "fpd" denormal-noise injection
 // and the commented-out dither are dropped (denormals are flushed explicitly); ToTape9 runs with
 // the plugin's default knobs except Flutter = 0 and Bias = 0.5 (neutral) so the PRE adds no latency
@@ -324,37 +323,6 @@ private:
     double headBumpDrive_ = 0.0, headBumpMix_ = 0.0, headBumpCubic_ = 0.0;
     int slewsing_ = 2;
     int avgPos_ = 0;
-};
-
-/** Distortion, "Mojo" mode (flattens very softly, then folds), Input/Output 0 dB, fully wet. */
-class DistortionMojo {
-public:
-    void configure(const double sampleRate) noexcept
-    {
-        stages_ = std::clamp(static_cast<int>(std::floor(sampleRate / 25000.0)), 0, 8);
-    }
-    void reset() noexcept { in_.fill(0.0); out_.fill(0.0); }
-
-    [[nodiscard]] double process(double x) noexcept
-    {
-        for (int i = 0; i < stages_; ++i) {
-            const double t = (x + in_[static_cast<std::size_t>(i)]) * 0.5;
-            in_[static_cast<std::size_t>(i)] = x;
-            x = t;
-        }
-        const double mojo = std::pow(std::abs(x), 0.25);
-        if (mojo > 0.0) x = (std::sin(x * mojo * kPi * 0.5) / mojo) * 0.987654321;
-        for (int i = 1; i < (stages_ / 2); ++i) {
-            const double t = (x + out_[static_cast<std::size_t>(i)]) * 0.5;
-            out_[static_cast<std::size_t>(i)] = x;
-            x = t;
-        }
-        return x;
-    }
-
-private:
-    std::array<double, 9> in_{}, out_{};
-    int stages_ = 1;
 };
 
 } // namespace sms::dsp::airwindows

@@ -12,7 +12,8 @@ void drawViewportControls(const ViewRenderContext& ctx, const sms::ui::Rect zoom
 void drawMixerKnob(const ViewRenderContext& ctx, const sms::ui::Rect bounds,
                    const InteractiveType type, const int index, const char* const label,
                    const float value, const float minimum, const float maximum,
-                   const char* const display);
+                   const char* const display, const float knobRadius = 16.0f,
+                   const float knobCenterY = 31.0f, const float valueY = 56.0f);
 
 void drawDirtySwitch(const ViewRenderContext& ctx, const sms::ui::Rect bounds,
                      const InteractiveType type, const bool enabled);

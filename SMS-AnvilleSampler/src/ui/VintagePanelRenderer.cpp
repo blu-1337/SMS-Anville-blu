@@ -62,27 +62,22 @@ void drawVintagePanel(const ViewRenderContext& ctx)
     caption(box.x + 16.0f, uiLayout::vintageClose.y + 12.0f, title);
     segment(ctx, uiLayout::vintageClose, "X", false, InteractiveType::vintageClose, 0);
 
-    // OFF lights while nothing is on; each module button is an independent toggle (order PRE, GSP, GS950).
+    // Tabs (lit = shown) with a small ON/OFF switch under each module tab; OFF lights while nothing is on.
     const int selected = std::clamp(ctx.state.vintageModule, 0, sms::dsp::kVintageModuleCount - 1);
     for (int i = 0; i < uiLayout::vintageModelCount; ++i) {
         const int module = vintageModuleOfModel(i);
-        const bool on = module < 0 ? settings.enabled == 0U : sms::dsp::vintageModuleOn(settings, module);
+        const bool shown = module < 0 ? settings.enabled == 0U : module == selected;
         const char* const name = module < 0 && settings.enabled == 0U && settings.remembered != 0U
                                      ? "OFF (restore)" : vintageModelName(i);
-        segment(ctx, uiLayout::vintageModel(i), name, on, InteractiveType::vintageModel, i);
-        if (module == selected) { // the module whose controls are shown below
-            const auto cell = uiLayout::vintageModel(i);
-            ctx.canvas.beginPath();
-            ctx.canvas.rect(cell.x + 6.0f, cell.y + cell.height + 1.0f, cell.width - 12.0f, 2.0f);
-            ctx.canvas.fillColor(colors.controlAccent);
-            ctx.canvas.fill();
-        }
+        segment(ctx, uiLayout::vintageModel(i), name, shown, InteractiveType::vintageModel, i);
+        if (module >= 0)
+            segment(ctx, uiLayout::vintageToggle(i), sms::dsp::vintageModuleOn(settings, module) ? "ON" : "off",
+                    sms::dsp::vintageModuleOn(settings, module), InteractiveType::vintageToggle, i);
     }
     const auto module = settings.module[static_cast<std::size_t>(selected)];
     const int model = static_cast<int>(module.model);
     if (!sms::dsp::vintageModuleOn(settings, selected))
-        caption(box.x + 16.0f, box.y + box.height - 14.0f,
-                "This module is off: click its button above to switch it on.");
+        caption(box.x + 190.0f, uiLayout::vintageClose.y + 12.0f, "(this module is off)");
     if (model == 1) {
         constexpr const char* voicings[]{"SWEEP", "DARK", "MID", "OPEN", "BRIGHT", "RAW"};
         for (int i = 0; i < sms::dsp::kVintageVoicingCount; ++i)
@@ -98,13 +93,16 @@ void drawVintagePanel(const ViewRenderContext& ctx)
         }
     }
     constexpr const char* names[]{"BITS", "RATE", "DRIVE", "TONE", "MIX", "RESONANCE", "OUTPUT"};
+    const bool preModule = model == 3;
     for (int knob = 0; knob < kVintageKnobCount; ++knob) {
         if (!vintageKnobShown(module, knob))
             continue;
         char value[24];
         vintageKnobText(value, sizeof(value), module, knob);
-        drawMixerKnob(ctx, uiLayout::vintageKnob(knob), InteractiveType::vintageKnob, knob,
-                      names[knob], vintageKnobFraction(module, knob), 0.0f, 1.0f, value);
+        const bool primary = preModule && knob == 2; // DRIVE: the large knob
+        drawMixerKnob(ctx, uiLayout::vintageKnobFor(preModule, knob), InteractiveType::vintageKnob, knob,
+                      names[knob], vintageKnobFraction(module, knob), 0.0f, 1.0f, value,
+                      primary ? 26.0f : 16.0f, primary ? 46.0f : 31.0f, primary ? 84.0f : 56.0f);
     }
 }
 

@@ -118,7 +118,8 @@ enum class InteractiveType : int {
     padVintage,
     vintagePanel, // inert popup background
     vintageClose,
-    vintageModel,
+    vintageModel,  // tab: index = model value (0 OFF, 1 GSP1200, 2 GS950, 3 PRE)
+    vintageToggle, // switch under a module tab, index = model value
     vintageVoicing,
     vintageKnob,
     vintageValueLabel,
@@ -714,7 +715,11 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         for (int i = 0; i < uiLayout::vintageModelCount; ++i)
             if (uiLayout::vintageModel(i).contains(point))
                 return target(InteractiveType::vintageModel, i);
-        if (static_cast<int>(context.vintageSettings.model) == 3)
+        for (int i = 1; i < uiLayout::vintageModelCount; ++i)
+            if (uiLayout::vintageToggle(i).contains(point))
+                return target(InteractiveType::vintageToggle, i);
+        const bool pre = static_cast<int>(context.vintageSettings.model) == 3;
+        if (pre)
             for (int slot = 0; slot < static_cast<int>(uiLayout::vintagePreSlotType.size()); ++slot)
                 if (uiLayout::vintagePreType(slot).contains(point))
                     return target(InteractiveType::vintageVoicing,
@@ -726,9 +731,9 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         for (int i = 0; i < kVintageKnobCount; ++i) {
             if (!vintageKnobShown(context.vintageSettings, i))
                 continue;
-            if (uiLayout::vintageValueLabel(i).contains(point))
+            if (uiLayout::vintageValueFor(pre, i).contains(point))
                 return target(InteractiveType::vintageValueLabel, i);
-            if (uiLayout::vintageKnob(i).contains(point))
+            if (uiLayout::vintageKnobFor(pre, i).contains(point))
                 return target(InteractiveType::vintageKnob, i);
         }
         return target(InteractiveType::vintagePanel);

@@ -101,7 +101,7 @@ def third_party_notices(root):
     add("CLAP 1.1.1 MIT license; https://github.com/free-audio/clap/blob/1.1.1/LICENSE",
         read(root / "licenses/CLAP-MIT.txt"))
 
-    add("Airwindows (Channel9, ToTape9, Tube2, Density3, Distortion algorithms ported into "
+    add("Airwindows (Channel9, ToTape9, Tube2 algorithms ported into "
         "Common-Src/DSP/Airwindows*.hpp); https://github.com/airwindows/airwindows, commit "
         "3db867bb543dc19a334e77736873a3010e7ffa97",
         read(root / "licenses/Airwindows-MIT.txt"))

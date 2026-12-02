@@ -780,7 +780,7 @@ void vintageMixerCodec()
               "MX8;0;0;0;0;0;0;0;0;1;0;0;0;7;-3;40;100;99;-9;3;-1", clamped) &&
               clamped.vintage.enabled == 1U && clamped.vintage.module[0].voicing == 0.0f &&
               clamped.vintage.module[0].bits == 16.0f && clamped.vintage.module[0].rateHz == 4000.0f &&
-              clamped.vintage.module[0].driveDb == 72.0f && clamped.vintage.module[0].toneOctaves == -2.0f &&
+              clamped.vintage.module[0].driveDb == 48.0f && clamped.vintage.module[0].toneOctaves == -2.0f &&
               clamped.vintage.module[0].mix == 1.0f && clamped.vintage.module[0].resonance == 0.0f,
           "MX8 vintage values clamp to their ranges");
     for (const char* const invalid : {

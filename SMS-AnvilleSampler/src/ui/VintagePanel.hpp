@@ -29,33 +29,67 @@ inline constexpr int vintageModelCount = 4;
     return model == 3 ? 1 : model == 0 ? 0 : model + 1;
 }
 
+/** Tabs: OFF and one per module; a tab only shows that module's controls. */
 [[nodiscard]] constexpr sms::ui::Rect vintageModel(const int model) noexcept
 {
-    return {276.0f + static_cast<float>(vintageModelSlot(model)) * 146.0f, 266.0f, 138.0f, 28.0f};
+    return {276.0f + static_cast<float>(vintageModelSlot(model)) * 146.0f, 262.0f, 138.0f, 24.0f};
+}
+
+/** The small on/off switch under a module tab (model 1..3; OFF has none). */
+[[nodiscard]] constexpr sms::ui::Rect vintageToggle(const int model) noexcept
+{
+    const auto tab = vintageModel(model);
+    return {tab.x + 29.0f, tab.y + tab.height + 4.0f, 80.0f, 18.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageVoicing(const int index) noexcept
 {
-    return {276.0f + static_cast<float>(index) * 82.0f, 304.0f, 76.0f, 24.0f};
+    return {276.0f + static_cast<float>(index) * 82.0f, 318.0f, 76.0f, 24.0f};
 }
 
-/** PRE types 1..13, two rows of seven in the grouped order of the old PRE list. */
-inline constexpr std::array<int, 13> vintagePreSlotType{1, 2, 3, 4, 5, 9, 12, 11, 7, 6, 8, 13, 10};
+/** PRE types in the grouped order consoles, tape, tubes, grit, clip: 11 buttons, 6 per row, centred. */
+inline constexpr std::array<int, 11> vintagePreSlotType{1, 2, 3, 4, 5, 9, 11, 7, 6, 8, 10};
 [[nodiscard]] constexpr sms::ui::Rect vintagePreType(const int slot) noexcept
 {
-    return {276.0f + static_cast<float>(slot % 7) * 82.0f,
-            304.0f + static_cast<float>(slot / 7) * 28.0f, 76.0f, 24.0f};
+    return {293.0f + static_cast<float>(slot % 6) * 90.0f,
+            318.0f + static_cast<float>(slot / 6) * 28.0f, 84.0f, 24.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageKnob(const int index) noexcept
 {
-    return {276.0f + static_cast<float>(index) * 84.0f, 372.0f, 76.0f, 72.0f};
+    return {276.0f + static_cast<float>(index) * 84.0f, 384.0f, 76.0f, 72.0f};
+}
+
+/** PRE: DRIVE is the large primary knob in the middle, MIX and OUTPUT flank it, evenly spaced and
+ * vertically centred on it. Other knob indices are not used by PRE. */
+[[nodiscard]] constexpr sms::ui::Rect vintagePreKnob(const int index) noexcept
+{
+    return index == 2 ? sms::ui::Rect{508.0f, 372.0f, 104.0f, 104.0f}
+         : index == 4 ? sms::ui::Rect{408.0f, 388.0f, 76.0f, 72.0f}
+                      : sms::ui::Rect{636.0f, 388.0f, 76.0f, 72.0f};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageValueLabel(const int index) noexcept
 {
     const auto knob = vintageKnob(index);
     return {knob.x, knob.y + 52.0f, knob.width, 18.0f};
+}
+
+[[nodiscard]] constexpr sms::ui::Rect vintagePreValueLabel(const int index) noexcept
+{
+    const auto knob = vintagePreKnob(index);
+    return {knob.x, knob.y + (index == 2 ? 84.0f : 52.0f), knob.width, 18.0f};
+}
+
+/** The knob and its readout for a module (PRE has its own arrangement). */
+[[nodiscard]] constexpr sms::ui::Rect vintageKnobFor(const bool pre, const int index) noexcept
+{
+    return pre ? vintagePreKnob(index) : vintageKnob(index);
+}
+
+[[nodiscard]] constexpr sms::ui::Rect vintageValueFor(const bool pre, const int index) noexcept
+{
+    return pre ? vintagePreValueLabel(index) : vintageValueLabel(index);
 }
 
 } // namespace layout

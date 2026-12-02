@@ -12,7 +12,7 @@ A preamp and two 12-bit sampler colours for single pads or the whole mix.
 The three models are **independent switches**; any combination can be on, and
 they always run in the order **PRE, then GSP1200 Sampler, then GS950 Unit**.
 The three **tabs** only choose which model's controls the panel shows; the small
-**ON/off** switch under each tab turns that model on or off. Every model keeps its own knobs, including an
+**checkbox** inside each tab turns that model on or off. Every model keeps its own knobs, including an
 **Output** knob (-24 to +12 dB, 0 dB by default, double-click resets) that applies
 after that model only.
 

@@ -32,27 +32,32 @@ inline constexpr int vintageModelCount = 4;
 /** Tabs: OFF and one per module; a tab only shows that module's controls. */
 [[nodiscard]] constexpr sms::ui::Rect vintageModel(const int model) noexcept
 {
-    return {276.0f + static_cast<float>(vintageModelSlot(model)) * 146.0f, 262.0f, 138.0f, 24.0f};
+    // OFF is narrow; the three module tabs share the rest of the 568 px inner width, 8 px apart.
+    const int slot = vintageModelSlot(model);
+    return slot == 0 ? sms::ui::Rect{276.0f, 262.0f, 88.0f, 24.0f}
+                     : sms::ui::Rect{372.0f + static_cast<float>(slot - 1) * 160.0f, 262.0f, 152.0f, 24.0f};
 }
 
-/** The small on/off switch under a module tab (model 1..3; OFF has none). */
+/** The on/off checkbox inside a module tab's right end (model 1..3; OFF has none). This is its
+ * whole hit area: a full-height 32 px strip; the box itself is drawn centred in it. */
 [[nodiscard]] constexpr sms::ui::Rect vintageToggle(const int model) noexcept
 {
     const auto tab = vintageModel(model);
-    return {tab.x + 29.0f, tab.y + tab.height + 4.0f, 80.0f, 18.0f};
+    return {tab.x + tab.width - 32.0f, tab.y, 32.0f, tab.height};
 }
 
 [[nodiscard]] constexpr sms::ui::Rect vintageVoicing(const int index) noexcept
 {
-    return {276.0f + static_cast<float>(index) * 82.0f, 318.0f, 76.0f, 24.0f};
+    return {276.0f + static_cast<float>(index) * 96.0f, 318.0f, 88.0f, 24.0f}; // 6 x 88, 8 px gaps = 568
 }
 
 /** PRE types in the grouped order consoles, tape, tubes, grit, clip: 11 buttons, 6 per row, centred. */
 inline constexpr std::array<int, 11> vintagePreSlotType{1, 2, 3, 4, 5, 9, 11, 7, 6, 8, 10};
 [[nodiscard]] constexpr sms::ui::Rect vintagePreType(const int slot) noexcept
 {
-    return {293.0f + static_cast<float>(slot % 6) * 90.0f,
-            318.0f + static_cast<float>(slot / 6) * 28.0f, 84.0f, 24.0f};
+    const float indent = slot / 6 == 0 ? 0.0f : 48.0f; // the 5-button second row is centred on the 6-column grid
+    return {276.0f + indent + static_cast<float>(slot % 6) * 96.0f,
+            318.0f + static_cast<float>(slot / 6) * 28.0f, 88.0f, 24.0f};
 }
 
 /** One signal-flow row for every module: INPUT, the character knobs, MIX, OUTPUT. DRIVE is the
@@ -74,21 +79,29 @@ inline constexpr std::array<int, 11> vintagePreSlotType{1, 2, 3, 4, 5, 9, 11, 7,
 
 inline constexpr float vintageKnobTop = 380.0f;
 inline constexpr float vintageKnobHeight = 90.0f;
-[[nodiscard]] constexpr float vintageKnobWidth(const int index) noexcept { return index == 2 ? 88.0f : 58.0f; }
-[[nodiscard]] constexpr float vintageKnobGap(const int model) noexcept { return model == 3 ? 24.0f : 10.0f; }
+[[nodiscard]] constexpr float vintageKnobWidth(const int model, const int index) noexcept
+{
+    return model == 3 ? (index == 2 ? 112.0f : 88.0f) : (index == 2 ? 88.0f : 58.0f);
+}
+/** The row spans the full 568 px inner width, flush with the voicing row, with equal gaps. */
+[[nodiscard]] constexpr float vintageKnobGap(const int model) noexcept
+{
+    const int count = vintageKnobCountFor(model);
+    float sum = 0.0f;
+    for (int slot = 0; slot < count; ++slot)
+        sum += vintageKnobWidth(model, vintageKnobAtSlot(model, slot));
+    return (568.0f - sum) / static_cast<float>(count - 1);
+}
 
 [[nodiscard]] constexpr sms::ui::Rect vintageKnobFor(const int model, const int index) noexcept
 {
     const int count = vintageKnobCountFor(model);
-    float total = vintageKnobGap(model) * static_cast<float>(count - 1);
-    for (int slot = 0; slot < count; ++slot)
-        total += vintageKnobWidth(vintageKnobAtSlot(model, slot));
-    float x = vintagePanel.x + (vintagePanel.width - total) * 0.5f;
+    float x = 276.0f;
     for (int slot = 0; slot < count; ++slot) {
         const int at = vintageKnobAtSlot(model, slot);
         if (at == index)
-            return {x, vintageKnobTop, vintageKnobWidth(at), vintageKnobHeight};
-        x += vintageKnobWidth(at) + vintageKnobGap(model);
+            return {x, vintageKnobTop, vintageKnobWidth(model, at), vintageKnobHeight};
+        x += vintageKnobWidth(model, at) + vintageKnobGap(model);
     }
     return {0.0f, 0.0f, 0.0f, 0.0f}; // the model has no such knob
 }
@@ -109,6 +122,12 @@ inline constexpr int kVintageKnobCount = 8;
 [[nodiscard]] inline const char* vintageModelName(const int model) noexcept
 {
     return model == 1 ? "GSP1200 Sampler" : model == 2 ? "GS950 Unit" : model == 3 ? "PRE" : "Off";
+}
+
+/** Tab captions: the checkbox takes the tab's right end, so module tabs use short names. */
+[[nodiscard]] inline const char* vintageTabName(const int model) noexcept
+{
+    return model == 1 ? "GSP1200" : model == 2 ? "GS950" : model == 3 ? "PRE" : "OFF";
 }
 
 /** No knobs while Off; resonance belongs to the GS950 Unit. */

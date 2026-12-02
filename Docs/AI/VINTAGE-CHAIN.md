@@ -17,3 +17,7 @@ Model buttons are tabs: they only choose the module whose controls show (`vintag
 ## INPUT and layout (1.3.13)
 
 `VintageSettings::inputDb` (-24..+24, appended): GSP1200 and GS950 scale their input (dry and wet) by it; PRE adds it to DRIVE (so PRE gain reaches 72 dB in total). Every module shows one row INPUT, character knobs, MIX, OUTPUT (`layout::vintageKnobFor(model, index)`): shared top edge and readout row, DRIVE larger, equal gaps, centred. `ui-geometry` checks this for all three modules.
+
+## 1.3.14 UI
+
+Each module tab (PRE, GSP1200, GS950) has an on/off checkbox inside its right end: `layout::vintageToggle(model)` is a 32 px full-height hit strip, drawn as a 14 px box with a tick; it is tested before the tab, so the rest of the tab only selects. The separate switches under the tabs are gone. Tab, voicing and knob rows all span the 568 px inner width (x 276..844): voicing buttons are 6 x 88 px with 8 px gaps, PRE types use the same grid (5-button second row centred), knob rows are flush with both edges with equal gaps. An off module's controls are drawn at 45 % alpha. An off module is a full bypass: `vintage-chain` (`offModuleIgnoresKnobs`) checks every module x every knob, live and fresh, on pad and bus processors, for bit-identical output.

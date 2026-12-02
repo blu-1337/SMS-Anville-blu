@@ -3136,7 +3136,22 @@ void vintageGeometryAndMapping()
     std::vector<sms::ui::Rect> controls{layout::vintageClose};
     for (int i = 0; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageModel(i));
     for (int i = 0; i < 6; ++i) controls.push_back(layout::vintageVoicing(i));
-    for (int i = 1; i < layout::vintageModelCount; ++i) controls.push_back(layout::vintageToggle(i));
+    for (int i = 1; i < layout::vintageModelCount; ++i) {
+        const auto box = layout::vintageToggle(i), tab = layout::vintageModel(i);
+        check(within(box, tab) && box.x + box.width == tab.x + tab.width && box.width >= 28.0f &&
+                  box.height == tab.height,
+              "the checkbox is a comfortable full-height strip at its tab's right end");
+    }
+    // Rows share the 568 px inner width: tabs, voicings and knobs start and end on the same edges.
+    check(layout::vintageModel(0).x == 276.0f &&
+              layout::vintageModel(2).x + layout::vintageModel(2).width == 844.0f &&
+              layout::vintageVoicing(0).x == 276.0f &&
+              layout::vintageVoicing(5).x + layout::vintageVoicing(5).width == 844.0f,
+          "tab and voicing rows span the full inner width");
+    for (int i = 1; i < 6; ++i)
+        check(std::abs((layout::vintageVoicing(i).x - (layout::vintageVoicing(i - 1).x + layout::vintageVoicing(i - 1).width)) - 8.0f) < 0.01f &&
+                  layout::vintageVoicing(i).width == layout::vintageVoicing(0).width,
+              "voicing buttons have equal widths and gaps");
     check(within(layout::vintagePanel, layout::mainPanel), "vintage popup stays inside the main panel");
     for (std::size_t i = 0; i < controls.size(); ++i) {
         check(within(controls[i], layout::vintagePanel), "popup control inside the popup");
@@ -3162,12 +3177,11 @@ void vintageGeometryAndMapping()
             check(knob.y == layout::vintageKnobTop && knob.height == layout::vintageKnobHeight &&
                       value.y == layout::vintageKnobTop + 72.0f,
                   "knobs share one top edge and readout row");
-            check((index == 2) == (knob.width > 60.0f), "DRIVE alone is the large knob");
+            check((index == 2) == (knob.width > layout::vintageKnobWidth(model, 4)), "DRIVE alone is the large knob");
             for (const auto& other : row)
                 check(apart(knob, other), "knobs do not overlap");
             for (int t = 0; t < layout::vintageModelCount; ++t)
-                check(apart(knob, layout::vintageModel(t)) && (t == 0 || apart(knob, layout::vintageToggle(t))),
-                      "tabs and switches clear of the knobs");
+                check(apart(knob, layout::vintageModel(t)), "tabs clear of the knobs");
             for (int v = 0; v < 6; ++v)
                 check(apart(knob, layout::vintageVoicing(v)), "voicing row clear of the knobs");
             for (int slotType = 0; slotType < 11; ++slotType)
@@ -3179,7 +3193,8 @@ void vintageGeometryAndMapping()
                   "equal gaps between knobs");
         const float left = row.front().x - layout::vintagePanel.x;
         const float right = layout::vintagePanel.x + layout::vintagePanel.width - (row.back().x + row.back().width);
-        check(std::abs(left - right) < 0.01f && left >= 12.0f, "the knob row is centred with a margin");
+        check(std::abs(left - right) < 0.01f && left >= 12.0f && row.front().x == 276.0f,
+              "the knob row is flush with the tab and voicing rows");
         for (int knob = 0; knob < kVintageKnobCount; ++knob)
             check((layout::vintageKnobFor(model, knob).width > 0.0f) == vintageKnobShown(module, knob),
                   "layout and visibility agree");
@@ -3189,8 +3204,6 @@ void vintageGeometryAndMapping()
         check(within(cell, layout::vintagePanel) && apart(cell, layout::vintageClose), "PRE type inside the popup");
         for (int i = 0; i < layout::vintageModelCount; ++i)
             check(apart(cell, layout::vintageModel(i)), "PRE type clear of the model row");
-        for (int i = 1; i < layout::vintageModelCount; ++i)
-            check(apart(cell, layout::vintageToggle(i)), "PRE type clear of the switches");
         for (int other = slot + 1; other < 11; ++other)
             check(apart(cell, layout::vintagePreType(other)), "PRE types do not overlap");
     }

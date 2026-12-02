@@ -254,8 +254,59 @@ void boundedAndCpu()
 }
 } // namespace
 
+// An off module is a full bypass: no knob (INPUT, OUTPUT, MIX, ...) does anything, live as well as
+// from a fresh state, bit-identical to the module being absent. Every module x every knob.
+void offModuleIgnoresKnobs()
+{
+    const auto input = [](const unsigned i) {
+        return static_cast<float>(0.4 * std::sin(2.0 * std::numbers::pi * 330.0 * i / kRate));
+    };
+    for (int bus = 0; bus < 2; ++bus)
+    for (int module = 0; module < kVintageModuleCount; ++module) {
+        for (int knob = 0; knob < 9; ++knob) {
+            VintageChain on = vintageChainPressModule(VintageChain{}, module);
+            VintageChainProcessor live;
+            live.prepare(kRate, bus == 1);
+            live.setTarget(on, true);
+            unsigned n = 0U;
+            const auto feed = [&](const unsigned frames, std::vector<float>* sink) {
+                for (unsigned k = 0U; k < frames; ++k, ++n) {
+                    float l = input(n), r = -input(n);
+                    live.process(l, r);
+                    if (sink != nullptr)
+                        sink->push_back(l);
+                }
+            };
+            feed(4800U, nullptr);
+            VintageChain off = on;
+            off.enabled = 0U;
+            live.setTarget(off); // live switch off, then settle
+            feed(9600U, nullptr);
+            auto& m = off.module[static_cast<std::size_t>(module)];
+            switch (knob) {
+            case 0: m.bits = 4.0f; break;
+            case 1: m.rateHz = 8000.0f; break;
+            case 2: m.driveDb = 40.0f; break;
+            case 3: m.toneOctaves = 1.0f; break;
+            case 4: m.mix = 0.3f; break;
+            case 5: m.resonance = 0.9f; break;
+            case 6: m.outputDb = 12.0f; break;
+            case 7: m.inputDb = 24.0f; break;
+            default: m.voicing = 4.0f; break;
+            }
+            live.setTarget(off); // live knob change while off
+            std::vector<float> got;
+            feed(9600U, &got);
+            unsigned base = n - 9600U;
+            for (unsigned k = 0U; k < got.size(); ++k)
+                check(got[k] == input(base + k), "an off module passes the signal bit for bit, whatever its knobs say");
+        }
+    }
+}
+
 int main()
 {
+    offModuleIgnoresKnobs();
     offMemory();
     migration();
     orderAndOutput();

@@ -119,7 +119,7 @@ enum class InteractiveType : int {
     vintagePanel, // inert popup background
     vintageClose,
     vintageModel,  // tab: index = model value (0 OFF, 1 GSP1200, 2 GS950, 3 PRE)
-    vintageToggle, // switch under a module tab, index = model value
+    vintageToggle, // checkbox inside a module tab, index = model value
     vintageVoicing,
     vintageKnob,
     vintageValueLabel,
@@ -712,12 +712,12 @@ interactiveTargetAt(const sms::ui::Point point, const InteractionContext& contex
         }
         if (uiLayout::vintageClose.contains(point))
             return target(InteractiveType::vintageClose);
+        for (int i = 1; i < uiLayout::vintageModelCount; ++i) // the checkbox sits inside its tab: first
+            if (uiLayout::vintageToggle(i).contains(point))
+                return target(InteractiveType::vintageToggle, i);
         for (int i = 0; i < uiLayout::vintageModelCount; ++i)
             if (uiLayout::vintageModel(i).contains(point))
                 return target(InteractiveType::vintageModel, i);
-        for (int i = 1; i < uiLayout::vintageModelCount; ++i)
-            if (uiLayout::vintageToggle(i).contains(point))
-                return target(InteractiveType::vintageToggle, i);
         const bool pre = static_cast<int>(context.vintageSettings.model) == 3;
         if (pre)
             for (int slot = 0; slot < static_cast<int>(uiLayout::vintagePreSlotType.size()); ++slot)

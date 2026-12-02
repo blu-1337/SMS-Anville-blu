@@ -820,6 +820,13 @@ void vintagePre()
         check(decoded(e.states.back().second).enabled == 3U &&
                   decoded(e.states.back().second).module[0].voicing == 11.0f,
               "the GSP button adds GSP1200 and keeps PRE and its type");
+        const auto before = e.states.size();
+        e.click(center(layout::vintageModel(2))); // the tab body selects without switching anything
+        check(e.states.size() == before && e.session.vintageModule() == 2,
+              "clicking a tab outside its checkbox only shows that module");
+        const auto box = layout::vintageToggle(2);
+        e.click({box.x + 3.0f, box.y + 2.0f}); // the strip's corner still counts as the checkbox
+        check(decoded(e.states.back().second).enabled == 7U, "the whole checkbox strip toggles the module");
     }
 }
 

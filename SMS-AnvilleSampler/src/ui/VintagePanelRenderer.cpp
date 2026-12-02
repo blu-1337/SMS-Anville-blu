@@ -133,7 +133,8 @@ void drawVintagePanel(const ViewRenderContext& ctx)
         const bool primary = knob == 2; // DRIVE: the large primary knob on every module
         drawMixerKnob(ctx, uiLayout::vintageKnobFor(model, knob), InteractiveType::vintageKnob, knob,
                       names[knob], vintageKnobFraction(module, knob), 0.0f, 1.0f, value,
-                      primary ? 26.0f : 16.0f, 40.0f, 72.0f);
+                      uiLayout::vintageKnobRadius(knob), uiLayout::vintageKnobCenterY,
+                      uiLayout::vintageValueY);
     }
     ctx.canvas.globalAlpha(1.0f);
 }

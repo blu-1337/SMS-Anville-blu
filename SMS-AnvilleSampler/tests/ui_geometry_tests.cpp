@@ -3175,9 +3175,23 @@ void vintageGeometryAndMapping()
             check(within(knob, layout::vintagePanel) && within(value, knob) && apart(knob, layout::vintageClose),
                   "knob and readout inside the popup, readout inside its knob");
             check(knob.y == layout::vintageKnobTop && knob.height == layout::vintageKnobHeight &&
-                      value.y == layout::vintageKnobTop + 72.0f,
+                      value.y == layout::vintageKnobTop + layout::vintageValueY,
                   "knobs share one top edge and readout row");
             check((index == 2) == (knob.width > layout::vintageKnobWidth(model, 4)), "DRIVE alone is the large knob");
+            // The dial with its tick ring (radius + 9) stays clear of the label row above, the readout
+            // below and the cell sides, so the large DRIVE knob cannot touch its caption.
+            {
+                const float r = layout::vintageKnobRadius(index) + 9.0f;
+                const float cx = knob.x + knob.width * 0.5f, cy = knob.y + layout::vintageKnobCenterY;
+                check(cy - r >= knob.y + 14.0f, "tick ring clears the label row (9 px text plus a gap)");
+                check(cy + layout::vintageKnobRadius(index) + 3.0f <= value.y &&
+                          cy + r * 0.7072f <= value.y, "dial, shadow and ticks clear of the readout");
+                check(cx - r >= knob.x - 12.0f && cx + r <= knob.x + knob.width + 12.0f,
+                      "tick ring stays near its own cell");
+                check(cy + r <= layout::vintagePanel.y + layout::vintagePanel.height &&
+                          knob.y + knob.height <= layout::vintagePanel.y + layout::vintagePanel.height - 12.0f,
+                      "knob and ticks inside the popup");
+            }
             for (const auto& other : row)
                 check(apart(knob, other), "knobs do not overlap");
             for (int t = 0; t < layout::vintageModelCount; ++t)

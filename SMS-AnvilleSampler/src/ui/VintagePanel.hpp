@@ -77,8 +77,12 @@ inline constexpr std::array<int, 9> vintagePreSlotType{1, 4, 5, 9, 11, 7, 6, 8, 
     return model == 3 ? pre[slot] : model == 1 ? gsp[slot] : rack[slot];
 }
 
-inline constexpr float vintageKnobTop = 380.0f;
-inline constexpr float vintageKnobHeight = 90.0f;
+inline constexpr float vintageKnobTop = 376.0f;
+inline constexpr float vintageKnobHeight = 100.0f;
+/** Inside a knob cell: label row 0..12, ticks reach radius + 9 around the centre, readout row below them. */
+inline constexpr float vintageKnobCenterY = 50.0f;
+inline constexpr float vintageValueY = 82.0f;
+[[nodiscard]] constexpr float vintageKnobRadius(const int index) noexcept { return index == 2 ? 26.0f : 16.0f; }
 [[nodiscard]] constexpr float vintageKnobWidth(const int model, const int index) noexcept
 {
     return model == 3 ? (index == 2 ? 112.0f : 88.0f) : (index == 2 ? 88.0f : 58.0f);
@@ -109,7 +113,7 @@ inline constexpr float vintageKnobHeight = 90.0f;
 [[nodiscard]] constexpr sms::ui::Rect vintageValueFor(const int model, const int index) noexcept
 {
     const auto knob = vintageKnobFor(model, index);
-    return {knob.x, knob.y + 72.0f, knob.width, 18.0f};
+    return {knob.x, knob.y + vintageValueY, knob.width, 18.0f};
 }
 
 } // namespace layout
